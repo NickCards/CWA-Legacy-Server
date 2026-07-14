@@ -1448,16 +1448,16 @@
   transports:
     - comment: Starfighter transport (exit lot)
       name_id: 32914
-      model_id: 19
+      terrain_object_id: 1298486846
       pos:
         x: 517.0665
-        y: 17.0
+        y: 19.2
         z: 490.3843
         w: 1
       rot:
-        x: 0.644
-        y: 0
-        z: -0.765
+        x: 0
+        y: 143
+        z: 0
         w: 0
       scale: 1.7
       name_offset_x: -0.5
