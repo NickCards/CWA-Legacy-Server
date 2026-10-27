@@ -31,6 +31,7 @@ pub enum PlayerUpdateOpCode {
     SlotCompositeEffectOverride = 0x1f,
     Freeze = 0x20,
     ItemDefinitionsRequest = 0x22,
+    HitPointModification = 0x23,
     ItemDefinitionsReply = 0x25,
     UpdateCustomizations = 0x27,
     AddCompositeEffectTag = 0x29,
@@ -451,6 +452,22 @@ pub struct MoveOnRail {
 impl GamePacket for MoveOnRail {
     type Header = PlayerUpdateOpCode;
     const HEADER: Self::Header = PlayerUpdateOpCode::MoveOnRail;
+}
+
+#[derive(SerializePacket, DeserializePacket)]
+pub struct HitPointModification {
+    pub attacker_guid: u64,
+    pub receiver_guid: u64,
+    pub show_hp_delta: bool,
+    pub max_hp: i32,
+    pub new_hp: i32,
+    pub hp_delta: i32,
+    pub critical: bool,
+}
+
+impl GamePacket for HitPointModification {
+    type Header = PlayerUpdateOpCode;
+    const HEADER: Self::Header = PlayerUpdateOpCode::HitPointModification;
 }
 
 #[derive(SerializePacket, DeserializePacket)]

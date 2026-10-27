@@ -72,7 +72,7 @@ impl AcquaintancesDataSource {
         let mut packets = Vec::new();
 
         crate::debug!(
-            "Creating {} AddAcquaintancePacket(s) (OpCode=0x48, sub-type=1)",
+            " Creating {} AddAcquaintancePacket(s) (OpCode=0x48, sub-type=1)",
             self.acquaintances.len()
         );
 
@@ -95,7 +95,7 @@ impl AcquaintancesDataSource {
             friend.online_status.serialize(&mut buffer);
 
             crate::debug!(
-                "   AddAcquaintancePacket: {} (guid={}, online={}) - {} bytes",
+                "    AddAcquaintancePacket: {} (guid={}, online={}) - {} bytes",
                 friend.friend_name,
                 friend.friend_guid,
                 friend.online_status,
@@ -107,13 +107,13 @@ impl AcquaintancesDataSource {
                 .take(32)
                 .map(|b| format!("{:02x}", b))
                 .collect();
-            crate::debug!("   Acquaintance hex: [{}]", hex_preview.join(" "));
+            crate::debug!("    Acquaintance hex: [{}]", hex_preview.join(" "));
 
             packets.push(buffer);
         }
 
         crate::debug!(
-            "Created {} separate AddAcquaintancePacket(s)",
+            " Created {} separate AddAcquaintancePacket(s)",
             packets.len()
         );
 
@@ -211,7 +211,7 @@ impl FriendsListDataSource {
         }
 
         crate::debug!(
-            "Created FriendData packet (OpCode=0x4a, sub-type=1) with {} friends, {} bytes",
+            " Created FriendData packet (OpCode=0x4a, sub-type=1) with {} friends, {} bytes",
             self.friends.len(),
             buffer.len()
         );
@@ -221,7 +221,7 @@ impl FriendsListDataSource {
             .take(32)
             .map(|b| format!("{:02x}", b))
             .collect();
-        crate::debug!("   FriendData hex: [{}]", hex_preview.join(" "));
+        crate::debug!("    FriendData hex: [{}]", hex_preview.join(" "));
 
         buffer
     }

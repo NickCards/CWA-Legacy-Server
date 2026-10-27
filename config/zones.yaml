@@ -1,5 +1,5 @@
 ---
-- comment: Geonosis Campaign Cruiser
+-
   guid: 14
   max_players: 4294967295
   template_name: 7203
@@ -25,7 +25,7 @@
   seconds_per_day: 10800
   doors: []
   transports:
-    - comment: door
+    -
       name_id: 32914
       terrain_object_id: 1304118562
       pos:
@@ -46,7 +46,7 @@
       large_icon: false
       show_hover_description: true
   ambient_npcs: []
-- comment: Ryloth
+-
   guid: 12
   max_players: 4294967295
   template_name: 10386
@@ -73,7 +73,7 @@
   map_id: 115
   doors: []
   transports:
-    - comment: Holotable Holograms
+    -
       name_id: 32914
       model_id: 44
       pos:
@@ -126,7 +126,7 @@
             - procedure: battle_droid_hologram
             - procedure: super_battle_droid_hologram
             - procedure: droideka_hologram
-    - comment: fighter
+    -
       name_id: 32914
       terrain_object_id: 1332791341
       pos:
@@ -146,7 +146,7 @@
       large_icon: false
       show_hover_description: true
   ambient_npcs: []
-- comment: Umbara
+-
   guid: 10
   max_players: 4294967295
   template_name: 10635
@@ -167,7 +167,7 @@
       w: 0
     name_id: 50654
   other_points_of_interest:
-    - comment: Bunker Grek (map marker only - entry is the in-world combat portal)
+    -
       guid: 1601
       pos:
         x: 583.262
@@ -188,7 +188,7 @@
   map_id: 104
   doors: []
   transports:
-    - comment: holo table
+    -
       name_id: 32914
       model_id: 1603
       pos:
@@ -206,7 +206,7 @@
       show_icon: false
       large_icon: false
       show_hover_description: false
-    - comment: fighter
+    -
       name_id: 32914
       terrain_object_id: 1319570319
       pos:
@@ -225,7 +225,7 @@
       show_icon: true
       large_icon: false
       show_hover_description: true
-    - comment: gunship
+    -
       name_id: 32914
       model_id: 2133
       scale: 0.55
@@ -249,7 +249,7 @@
       show_icon: true
       large_icon: true
       show_hover_description: true
-    - comment: Bunker Grek entrance - opens the SP/MP combat portal (stage group 31600). TEMP placeholder model_id 1603 (holotable) until the dome terrain_object_id is obtained; swap model_id -> terrain_object_id then.
+    -
       name_id: 50881
       model_id: 1603
       pos:
@@ -270,7 +270,7 @@
       show_hover_description: true
       combat_portal_stage_group_guid: 31600
   ambient_npcs: []
-- comment: Battle of Umbara - Bunker Grek (Single Player) [Bunker 1; boss General Ennodius]
+-
   guid: 16
   max_players: 1
   template_name: 50775
@@ -298,7 +298,7 @@
   doors: []
   transports: []
   ambient_npcs:
-    - comment: General Ennodius (placement TEST in bunker - basic NPC, no health/combat yet)
+    -
       model_id: 2297
       name_id: 50826
       pos:
@@ -312,7 +312,7 @@
         z: 1
         w: 0
       show_name: true
-- comment: Battle of Umbara - Bunker Grek (Multiplayer)
+-
   guid: 17
   max_players: 4
   template_name: 50781
@@ -340,7 +340,7 @@
   doors: []
   transports: []
   ambient_npcs:
-    - comment: General Ennodius (placement TEST in bunker - basic NPC, no health/combat yet)
+    -
       model_id: 2297
       name_id: 50826
       pos:
@@ -354,7 +354,7 @@
         z: 1
         w: 0
       show_name: true
-- comment: Carlac
+-
   guid: 11
   max_players: 4294967295
   template_name: 52057
@@ -381,7 +381,7 @@
   map_id: 113
   doors: []
   transports:
-    - comment: holo table
+    -
       name_id: 32914
       model_id: 1603
       pos:
@@ -399,7 +399,7 @@
       show_icon: false
       large_icon: false
       show_hover_description: false
-    - comment: fighter
+    -
       name_id: 32914
       terrain_object_id: 1341008324
       pos:
@@ -419,7 +419,7 @@
       large_icon: false
       show_hover_description: true
   ambient_npcs: []
-- comment: Felucia
+-
   guid: 15
   max_players: 4294967295
   template_name: 52276
@@ -446,7 +446,7 @@
   map_id: 128
   doors: []
   transports:
-    - comment: holo table
+    -
       name_id: 32914
       model_id: 1603
       pos:
@@ -465,7 +465,7 @@
       large_icon: false
       show_hover_description: false
   ambient_npcs:
-    - comment: Sarlacc bouncer
+    -
       model_id: 178
       scale: 5
       pos:
@@ -480,7 +480,7 @@
         w: 0
       visible: false
       bounce_area_id: 5003
-- comment: Coruscant
+-
   guid: 24
   max_players: 4294967295
   template_name: 52297
@@ -504,7 +504,7 @@
   gravity_multiplier: 1
   seconds_per_day: 10800
   doors:
-    - comment: Veranda -> Archives
+    -
       pos:
         x: 898.7137
         y: 172.44917
@@ -521,7 +521,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Archives -> Veranda
+    -
       pos:
         x: 1760.083
         y: 10
@@ -538,7 +538,7 @@
         y: 0
         z: 1.5
         w: 0
-    - comment: Veranda -> Workshop
+    -
       pos:
         x: 898.6971
         y: 172.44917
@@ -555,7 +555,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Workshop -> Veranda
+    -
       pos:
         x: -359.4902
         y: 10
@@ -572,7 +572,7 @@
         y: 0
         z: -1.5
         w: 0
-    - comment: Veranda -> Main Hall (left)
+    -
       pos:
         x: 922.5864
         y: 178.51657
@@ -589,7 +589,7 @@
         y: 0
         z: -1
         w: 0
-    - comment: Main Hall (left) -> Veranda
+    -
       pos:
         x: 1256.403
         y: 10
@@ -606,7 +606,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Veranda -> Main Hall (right)
+    -
       pos:
         x: 922.5864
         y: 178.51657
@@ -623,7 +623,7 @@
         y: 0
         z: -1
         w: 0
-    - comment: Main Hall (right) -> Veranda
+    -
       pos:
         x: 1305.649
         y: 10
@@ -640,7 +640,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Main Hall -> Training Room
+    -
       pos:
         x: 1242.232
         y: 10
@@ -657,7 +657,7 @@
         y: 0
         z: -1.5
         w: 0
-    - comment: Training Room -> Main Hall
+    -
       pos:
         x: 160.4435
         y: 6.8242483
@@ -674,7 +674,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Main Hall -> Hangar
+    -
       pos:
         x: 1242.241
         y: 10
@@ -691,7 +691,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Hangar -> Main Hall
+    -
       pos:
         x: 133.3168
         y: 10
@@ -708,7 +708,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Main Hall -> Lounge
+    -
       pos:
         x: 1319.713
         y: 10
@@ -725,7 +725,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Lounge -> Main Hall
+    -
       pos:
         x: -136.2943
         y: 10
@@ -742,7 +742,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Main Hall -> War Room
+    -
       pos:
         x: 1319.77
         y: 10
@@ -759,7 +759,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: War Room -> Main Hall
+    -
       pos:
         x: 690.7585
         y: 10
@@ -776,7 +776,7 @@
         y: 0
         z: 0
         w: 0
-    - comment: Veranda -> Construction Chamber
+    -
       pos:
         x: 922.5898
         y: 178.51657
@@ -796,7 +796,7 @@
       destination_zone:
         !Any
         template_guid: 25
-    - comment: Lounge -> Club
+    -
       pos:
         x: -106.5555
         y: 10
@@ -817,7 +817,8 @@
         !Any
         template_guid: 25
   transports:
-    - comment: Breaker
+    -
+      key: breaker
       model_id: 1207
       name_id: 19237
       pos:
@@ -836,7 +837,7 @@
       large_icon: false
       show_hover_description: false
   ambient_npcs:
-    - comment: War Room Holotable Holograms
+    -
       model_id: 44
       pos:
         x: 707.52936
@@ -849,7 +850,7 @@
         z: 0
         w: 0
       tickable_procedures: *holotable_procedures
-    - comment: Green Starfighter
+    -
       model_id: 721
       npc_type: 2
       pos:
@@ -891,7 +892,7 @@
               weight: 36
             - procedure: empty
               weight: 1259
-    - comment: Purple Starfighter
+    -
       model_id: 723
       npc_type: 2
       pos:
@@ -933,7 +934,7 @@
               weight: 36
             - procedure: empty
               weight: 1259
-    - comment: Training Room Main Platform Lift
+    -
       model_id: 1438
       npc_type: 1
       pos:
@@ -955,7 +956,7 @@
             - speed: 2
               new_pos_offset_y: -10
               duration_millis: 10000
-    - comment: Training Room Dueling Platform Lift
+    -
       model_id: 1438
       npc_type: 1
       pos:
@@ -977,7 +978,7 @@
             - speed: 2
               new_pos_offset_y: -12
               duration_millis: 12000
-    - comment: Joker
+    -
       key: joker
       model_id: 1580
       name_id: 3967
@@ -1157,7 +1158,7 @@
           weight: 588
           steps:
             - duration_millis: 1000
-    - comment: Spanner
+    -
       model_id: 708
       name_id: 3968
       show_name: false
@@ -1330,7 +1331,7 @@
   gravity_multiplier: 1
   seconds_per_day: 10800
   doors:
-    - comment: Construction Chamber -> Veranda
+    -
       pos:
         x: 1489.03
         y: 70
@@ -1350,7 +1351,7 @@
       destination_zone:
         !Any
         template_guid: 24
-    - comment: Club -> Lounge
+    -
       pos:
         x: 761.51
         y: 10
@@ -1372,7 +1373,7 @@
         template_guid: 24
   transports: []
   ambient_npcs: []
-- comment: Mustafar Lot
+-
   guid: 100
   max_players: 4294967295
   template_name: 1987
@@ -1399,7 +1400,7 @@
   update_previous_location_on_leave: false
   doors: []
   transports:
-    - comment: fighter
+    -
       name_id: 32914
       terrain_object_id: 1297277377
       pos:
@@ -1419,7 +1420,7 @@
       large_icon: false
       show_hover_description: true
   ambient_npcs: []
-- comment: Ryloth Lot (small)
+-
   guid: 112
   max_players: 4294967295
   template_name: 10386
@@ -1446,7 +1447,7 @@
   update_previous_location_on_leave: false
   doors: []
   transports:
-    - comment: Starfighter transport (exit lot)
+    -
       name_id: 32914
       model_id: 19
       pos:
@@ -1467,7 +1468,7 @@
       large_icon: false
       show_hover_description: true
   ambient_npcs: []
-- comment: Singleplayer Minigame
+-
   guid: 200
   max_players: 1
   template_name: 9
@@ -1496,7 +1497,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Multiplayer Minigame Lobby
+-
   guid: 201
   max_players: 2
   template_name: 9
@@ -1525,7 +1526,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Saber Duel Training Room (Singleplayer)
+-
   guid: 202
   max_players: 1
   template_name: 7179
@@ -1553,7 +1554,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Saber Duel Training Room (Multiplayer)
+-
   guid: 203
   max_players: 2
   template_name: 7179
@@ -1581,7 +1582,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Saber Duel Arena - Quinlan Vos (Hangar)
+-
   guid: 204
   max_players: 1
   template_name: 7180
@@ -1609,7 +1610,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Saber Duel Arena - Yoda
+-
   guid: 205
   max_players: 1
   template_name: 7181
@@ -1637,7 +1638,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Venator Hangar (Force Powers Tutorial - stages 32003-32005)
+-
   guid: 206
   max_players: 1
   template_name: 33127
@@ -1665,7 +1666,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Venator Hangar Battle (Grievous - stage 32006)
+-
   guid: 207
   max_players: 1
   template_name: 33127
@@ -1693,7 +1694,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Dathomir Arena Day (Ventress - stage 32007)
+-
   guid: 208
   max_players: 1
   template_name: 52203
@@ -1722,7 +1723,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Dathomir Arena Night (Dooku/Opress - stages 32008-32009)
+-
   guid: 209
   max_players: 1
   template_name: 52203
@@ -1751,7 +1752,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Sith Temple (Maul - stage 32010)
+-
   guid: 210
   max_players: 1
   template_name: 10831
@@ -1779,7 +1780,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Venator Hangar Battle (Multiplayer)
+-
   guid: 211
   max_players: 2
   template_name: 33127
@@ -1807,7 +1808,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Dathomir Arena Day (Multiplayer)
+-
   guid: 212
   max_players: 2
   template_name: 52203
@@ -1836,7 +1837,7 @@
   doors: []
   transports: []
   ambient_npcs: []
-- comment: Dark Side Duel - Dathomir Arena Night (Multiplayer)
+-
   guid: 213
   max_players: 2
   template_name: 52203
@@ -1861,6 +1862,34 @@
   jump_height_multiplier: 1
   gravity_multiplier: 1
   seconds_per_day: 10800
+  update_previous_location_on_leave: false
+  doors: []
+  transports: []
+  ambient_npcs: []
+
+- guid: 214
+  max_players: 1
+  template_name: 6426
+  asset_name: LD_HalloweenDooku
+  hide_ui: false
+  is_combat: false
+  default_point_of_interest:
+    guid: 214
+    pos:
+      x: 280.5
+      y: 109.01597
+      z: 278.0
+      w: 1
+    rot:
+      x: 0
+      y: 0
+      z: 0
+      w: 0
+  speed: 0
+  jump_height_multiplier: 1
+  gravity_multiplier: 1
+  seconds_per_day: 10800
+  is_minigame: true
   update_previous_location_on_leave: false
   doors: []
   transports: []

@@ -49,7 +49,7 @@ pub fn process_command(
                 let mut body = Vec::new();
                 cursor.read_to_end(&mut body)?;
                 info!(
-                    "[BATTLE-CLASS] RequestRewardPreviewUpdate (0x20) from {} body {:x?}",
+                    "[BATTLE-CLASS]  RequestRewardPreviewUpdate (0x20) from {} body {:x?}",
                     sender, body
                 );
                 Ok(Vec::new())
@@ -82,7 +82,7 @@ fn process_set_profile(
     let mut buffer = Vec::new();
     cursor.read_to_end(&mut buffer)?;
     debug!(
-        "[BATTLE-CLASS] SetProfile (0xd) from {}: raw body {:x?}",
+        "[BATTLE-CLASS]  SetProfile (0xd) from {}: raw body {:x?}",
         sender, buffer
     );
 
@@ -158,7 +158,7 @@ fn process_set_profile(
                     Ok((true, old_active, new_wield))
                 } else {
                     debug!(
-                        "[BATTLE-CLASS] Player {} requested switch to class {} not in owned set {:?} — ignoring",
+                        "[BATTLE-CLASS]  Player {} requested switch to class {} not in owned set {:?} - ignoring",
                         sender,
                         profile_id,
                         player.battle_classes.keys().collect::<Vec<_>>()
@@ -204,7 +204,7 @@ fn process_set_profile(
                                 }
                             }
                             info!(
-                                "[BATTLE-CLASS] Seeded class {} loadout from current class {} ({} slots)",
+                                "[BATTLE-CLASS]  Seeded class {} loadout from current class {} ({} slots)",
                                 profile_id,
                                 old_active,
                                 source_gear.len()
@@ -224,11 +224,11 @@ fn process_set_profile(
                     .update_active_battle_class(player_guid(sender), profile_id as i32),
             ) {
                 Ok(()) => info!(
-                    "[BATTLE-CLASS] Player {} switched active battle class to {}",
+                    "[BATTLE-CLASS]  Player {} switched active battle class to {}",
                     sender, profile_id
                 ),
                 Err(e) => debug!(
-                    "[BATTLE-CLASS] Failed to persist active battle class {} for {}: {}",
+                    "[BATTLE-CLASS]  Failed to persist active battle class {} for {}: {}",
                     profile_id, sender, e
                 ),
             }
@@ -284,7 +284,7 @@ fn process_set_profile(
             });
 
             info!(
-                "[BATTLE-CLASS] ActivateProfile(0x15) inner {} bytes for class {}: {:02x?}",
+                "[BATTLE-CLASS]  ActivateProfile(0x15) inner {} bytes for class {}: {:02x?}",
                 inner.len(),
                 profile_id,
                 &inner[..inner.len().min(80)]
@@ -294,7 +294,7 @@ fn process_set_profile(
                 inner,
             };
             info!(
-                "[BATTLE-CLASS] Sent ActivateProfile confirm for class {} to {}",
+                "[BATTLE-CLASS]  Sent ActivateProfile confirm for class {} to {}",
                 profile_id, sender
             );
 
@@ -313,7 +313,7 @@ fn process_set_profile(
                 }),
             }));
             info!(
-                "[BATTLE-CLASS] Sent NameplateImageId {:?} for class {} to {}",
+                "[BATTLE-CLASS]  Sent NameplateImageId {:?} for class {} to {}",
                 nameplate_image, profile_id, sender
             );
 
@@ -325,7 +325,7 @@ fn process_set_profile(
                 },
             }));
             info!(
-                "[BATTLE-CLASS] Sent UpdateWieldType {:?} for class {} to {}",
+                "[BATTLE-CLASS]  Sent UpdateWieldType {:?} for class {} to {}",
                 new_wield, profile_id, sender
             );
             return Ok(vec![Broadcast::Single(sender, packets)]);
@@ -343,7 +343,7 @@ fn process_set_profile_by_item(
     let mut buffer = Vec::new();
     cursor.read_to_end(&mut buffer)?;
     debug!(
-        "[BATTLE-CLASS] SetProfileByItemDefinitionId from {}: raw body {:x?}",
+        "[BATTLE-CLASS]  SetProfileByItemDefinitionId from {}: raw body {:x?}",
         sender, buffer
     );
     if buffer.len() < 4 {
@@ -353,7 +353,7 @@ fn process_set_profile_by_item(
 
     let Some(profile_id) = profile_for_unlock_sku(item_definition_id) else {
         debug!(
-            "[BATTLE-CLASS] item {} is not a class-unlock SKU — ignoring",
+            "[BATTLE-CLASS] item {} is not a class-unlock SKU - ignoring",
             item_definition_id
         );
         return Ok(Vec::new());
@@ -361,11 +361,21 @@ fn process_set_profile_by_item(
 
     if grant_battle_class(player_guid(sender), profile_id, game_server) {
         info!(
-            "[BATTLE-CLASS] Granted battle class {} to player {} (via item {})",
+            "[BATTLE-CLASS]  Granted battle class {} to player {} (via item {})",
             profile_id, sender, item_definition_id
         );
         let profiles_status = build_owned_profiles_status_packet(player_guid(sender), game_server);
-        return Ok(vec![Broadcast::Single(sender, vec![profiles_status])]);
+        let mut grant_packets = vec![profiles_status];
+        if let Some(start_script) = super::login::battle_class_start_script(profile_id) {
+            grant_packets.push(GamePacket::serialize(&TunneledPacket {
+                unknown1: true,
+                inner: crate::game_server::packets::ui::ExecuteScriptWithStringParams {
+                    script_name: start_script.to_string(),
+                    params: vec![],
+                },
+            }));
+        }
+        return Ok(vec![Broadcast::Single(sender, grant_packets)]);
     }
 
     Ok(Vec::new())

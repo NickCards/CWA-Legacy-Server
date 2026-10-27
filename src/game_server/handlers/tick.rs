@@ -226,7 +226,7 @@ pub fn tick_matchmaking_groups(game_server: &GameServer) -> Vec<Broadcast> {
                                     broadcasts.append(&mut leave_broadcasts);
 
                                     if !save_jobs.is_empty() {
-                                        info!("[MINIGAME-SCORE] {} save jobs from tick-timeout leave path are being dropped (write-lock context).", save_jobs.len());
+                                        info!("[MINIGAME-SCORE]  {} save jobs from tick-timeout leave path are being dropped (write-lock context).", save_jobs.len());
                                     }
                                 }
                                 Err(err) => info!("Unable to remove timed-out group {:?} from matchmaking: {}", matchmaking_group, err),

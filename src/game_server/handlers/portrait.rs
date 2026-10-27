@@ -1,331 +1,288 @@
-use std::io::Cursor;
 
-use byteorder::{LittleEndian, ReadBytesExt};
-use packet_serialize::DeserializePacket;
 
+use super::{inventory::attachments_from_item_guids, lock_enforcer::CharacterLockRequest};
 use crate::{
-    debug,
+    database::repositories::PlayerAppearanceData,
     game_server::{
-        handlers::{guid::IndexedGuid, lock_enforcer::CharacterLockRequest, zone::ZoneInstance},
         packets::{
-            player_update::{Customization, CustomizationSlot, UpdateCustomizations},
-            portrait::PortraitOpCode,
-            tunnel::TunneledPacket,
+            item::{Attachment, EquipmentSlot},
+            player_update::{Customization, CustomizationSlot},
+            portrait::{
+                require_end, GeneratePortraitRequest, PortraitAppearance, PortraitDataRequest,
+                PortraitDataResponse, PortraitKind,
+            },
             GamePacket,
         },
-        Broadcast, CharacterType, GameServer, ProcessPacketError, ProcessPacketErrorType,
+        wrap_in_tunneled_client, Broadcast, CharacterType, GameServer, ProcessPacketError,
+        ProcessPacketErrorType,
     },
-    info,
 };
+use once_cell::sync::Lazy;
+use packet_serialize::DeserializePacket;
+use std::{collections::BTreeMap, io::Cursor};
 
-use super::{inventory::customizations_from_guids, unique_guid::player_guid};
+static ENABLED: Lazy<bool> =
+    Lazy::new(|| std::env::var("CWA_PLAYER_PORTRAITS_ENABLED").as_deref() == Ok("1"));
 
-pub fn process_portrait_packet(
-    game_server: &GameServer,
-    cursor: &mut Cursor<&[u8]>,
-    sender: u32,
-) -> Result<Vec<Broadcast>, ProcessPacketError> {
-    let raw_op_code = cursor.read_u16::<LittleEndian>()?;
-
-    debug!(
-        "[PORTRAIT] Received portrait packet: sub-opcode=0x{:02x} ({}) from sender {}",
-        raw_op_code, raw_op_code, sender
-    );
-
-    let position = cursor.position() as usize;
-    let remaining = &cursor.get_ref()[position..];
-    debug!(
-        "[PORTRAIT] Remaining data ({} bytes): {:02x?}",
-        remaining.len(),
-        remaining
-    );
-
-    match PortraitOpCode::try_from(raw_op_code) {
-        Ok(op_code) => match op_code {
-            PortraitOpCode::ApplyCustomization => {
-                debug!("[PORTRAIT] Processing ApplyCustomization");
-                process_apply_customization(game_server, cursor, sender)
-            }
-            PortraitOpCode::SetPortrait => {
-                debug!("[PORTRAIT] Processing SetPortrait");
-                process_set_portrait(game_server, cursor, sender)
-            }
-        },
-        Err(_) => {
-            debug!(
-                "[PORTRAIT] Unknown portrait sub-opcode: 0x{:02x} ({})",
-                raw_op_code, raw_op_code
-            );
-
-            Ok(Vec::new())
-        }
-    }
+fn data_error(message: impl Into<String>) -> ProcessPacketError {
+    ProcessPacketError::new(ProcessPacketErrorType::DatabaseError, message.into())
 }
 
-fn process_apply_customization(
-    game_server: &GameServer,
-    cursor: &mut Cursor<&[u8]>,
-    sender: u32,
-) -> Result<Vec<Broadcast>, ProcessPacketError> {
-    let customization_type = cursor.read_u8()?;
-    let customization_value = cursor.read_u32::<LittleEndian>()?;
-    let _padding = cursor.read_u32::<LittleEndian>()?;
-
-    debug!(
-        "[PORTRAIT] ApplyCustomization: type={}, value={}",
-        customization_type, customization_value
-    );
-
-    let customization = game_server.customizations().get(&customization_value);
-
-    if let Some(cust) = customization {
-        debug!(
-            "[PORTRAIT] Found customization: guid={}, slot={:?}, param1={}, param2={}",
-            cust.guid,
-            cust.customization_slot,
-            cust.customization_param1,
-            cust.customization_param2
-        );
-
-        let cust_clone = cust.clone();
-        return apply_customization_to_player(game_server, sender, cust_clone);
+fn from_customizations(
+    guid: u64,
+    selected: &BTreeMap<CustomizationSlot, u32>,
+    catalog: &BTreeMap<u32, Customization>,
+    attachments: Vec<Attachment>,
+) -> Result<PortraitAppearance, ProcessPacketError> {
+    if selected.values().any(|id| !catalog.contains_key(id)) {
+        return Err(data_error(
+            "portrait customization is absent from the catalog",
+        ));
     }
-
-    if let Some(customization_guids) = game_server
-        .customization_item_mappings()
-        .get(&customization_value)
-    {
-        debug!(
-            "[PORTRAIT] Found item mapping for item_guid {}: {:?}",
-            customization_value, customization_guids
-        );
-
-        let customizations: Vec<Customization> = customizations_from_guids(
-            customization_guids.iter().copied(),
-            game_server.customizations(),
-        );
-
-        if !customizations.is_empty() {
-            debug!(
-                "[PORTRAIT] Found {} customizations from item mapping",
-                customizations.len()
-            );
-
-            for cust in customizations {
-                apply_customization_to_player(game_server, sender, cust)?;
-            }
-            return Ok(Vec::new());
-        }
-    }
-
-    debug!(
-        "[PORTRAIT] Customization value {} not found in customizations or item mappings",
-        customization_value
-    );
-
-    Ok(Vec::new())
+    let get = |slot| selected.get(&slot).and_then(|id| catalog.get(id));
+    let string = |slot| {
+        get(slot)
+            .map(|c| c.customization_param1.clone())
+            .unwrap_or_default()
+    };
+    let number = |slot| {
+        get(slot)
+            .map(|c| c.customization_param2)
+            .unwrap_or_default()
+    };
+    Ok(PortraitAppearance {
+        player_guid: guid,
+        attachments,
+        body_model: number(CustomizationSlot::BodyModel),
+        head_model: string(CustomizationSlot::HeadModel),
+        hair_model: string(CustomizationSlot::HairStyle),
+        hair_color: number(CustomizationSlot::HairColor),
+        eye_color: number(CustomizationSlot::EyeColor),
+        skin_tone: string(CustomizationSlot::SkinTone),
+        face_paint: string(CustomizationSlot::FacePattern),
+        facial_hair: string(CustomizationSlot::FacialHair),
+    })
 }
 
-fn apply_customization_to_player(
-    game_server: &GameServer,
-    sender: u32,
-    customization: Customization,
-) -> Result<Vec<Broadcast>, ProcessPacketError> {
-    game_server
+fn from_persisted(
+    row: PlayerAppearanceData,
+    attachments: Vec<Attachment>,
+) -> Result<PortraitAppearance, ProcessPacketError> {
+    let number =
+        |value: i32| u32::try_from(value).map_err(|_| data_error("negative appearance value"));
+    Ok(PortraitAppearance {
+        player_guid: row.player_guid,
+        body_model: number(row.body_model)?,
+        head_model: row.head_model,
+        hair_model: row.hair_model,
+        hair_color: number(row.hair_color)?,
+        eye_color: number(row.eye_color)?,
+        skin_tone: row.skin_tone,
+        face_paint: row.face_paint,
+        facial_hair: row.facial_hair,
+        attachments,
+    })
+}
+
+fn attachments(
+    game: &GameServer,
+    equipped: &BTreeMap<EquipmentSlot, u32>,
+) -> Result<Vec<Attachment>, ProcessPacketError> {
+    if equipped.values().any(|id| !game.items().contains_key(id)) {
+        return Err(data_error(
+            "portrait equipment is absent from the item catalog",
+        ));
+    }
+    Ok(attachments_from_item_guids(equipped, game.items()))
+}
+
+fn snapshot(
+    game: &GameServer,
+    guid: u64,
+) -> Result<Option<PortraitAppearance>, ProcessPacketError> {
+
+    let online = game
         .lock_enforcer()
         .read_characters(|_| CharacterLockRequest {
-            read_guids: vec![],
-            write_guids: vec![player_guid(sender)],
-            character_consumer: |characters_table_read_handle, _, mut characters_write, _| {
-                let Some(character_write_handle) = characters_write.get_mut(&player_guid(sender))
-                else {
-                    return Err(ProcessPacketError::new(
-                        ProcessPacketErrorType::ConstraintViolated,
-                        format!("Unknown player {} tried to apply customization", sender),
-                    ));
+            read_guids: vec![guid],
+            write_guids: vec![],
+            character_consumer: |_, characters, _, _| {
+                let character = characters.get(&guid)?;
+                let CharacterType::Player(player) = &character.stats.character_type else {
+                    return None;
                 };
-
-                let CharacterType::Player(player) =
-                    &mut character_write_handle.stats.character_type
-                else {
-                    return Err(ProcessPacketError::new(
-                        ProcessPacketErrorType::ConstraintViolated,
-                        format!(
-                            "Non-player character {} tried to apply customization",
-                            sender
-                        ),
-                    ));
-                };
-
-                debug!(
-                    "[PORTRAIT] Applying customization: slot={:?}, guid={}",
-                    customization.customization_slot, customization.guid
-                );
-                player
-                    .customizations
-                    .insert(customization.customization_slot, customization.guid);
-
-                if let Some(player_repos) = game_server.player_repositories() {
-                    let player_guid_val = player_guid(sender);
-                    let cust_for_db = customization.clone();
-
-                    debug!(
-                        "[PORTRAIT] Persisting to database for player {}",
-                        player_guid_val
-                    );
-
-                    if let Ok(rt) =
-                        Ok::<&'static tokio::runtime::Runtime, std::io::Error>(&*crate::DB_RUNTIME)
-                    {
-                        rt.block_on(async {
-                            let result = match cust_for_db.customization_slot {
-                                CustomizationSlot::HeadModel => {
-                                    debug!(
-                                        "[PORTRAIT] Updating HeadModel: param1={}, guid={}",
-                                        cust_for_db.customization_param1, cust_for_db.guid
-                                    );
-                                    player_repos
-                                        .appearance
-                                        .update_head_model(
-                                            player_guid_val,
-                                            &cust_for_db.customization_param1,
-                                            cust_for_db.guid as i32,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::HairStyle => {
-                                    debug!("[PORTRAIT] Updating HairStyle");
-                                    player_repos
-                                        .appearance
-                                        .update_hair_style(
-                                            player_guid_val,
-                                            &cust_for_db.customization_param1,
-                                            cust_for_db.guid as i32,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::SkinTone => {
-                                    debug!("[PORTRAIT] Updating SkinTone");
-                                    player_repos
-                                        .appearance
-                                        .update_skin_tone(
-                                            player_guid_val,
-                                            &cust_for_db.customization_param1,
-                                            cust_for_db.guid as i32,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::FacePattern => {
-                                    debug!("[PORTRAIT] Updating FacePattern");
-                                    player_repos
-                                        .appearance
-                                        .update_face_pattern(
-                                            player_guid_val,
-                                            &cust_for_db.customization_param1,
-                                            cust_for_db.guid as i32,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::BodyModel => {
-                                    debug!("[PORTRAIT] Updating BodyModel");
-                                    player_repos
-                                        .appearance
-                                        .update_body_model(
-                                            player_guid_val,
-                                            cust_for_db.customization_param2 as i32,
-                                            cust_for_db.guid as i32,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::HairColor => {
-                                    debug!("[PORTRAIT] Updating HairColor");
-                                    player_repos
-                                        .appearance
-                                        .update_hair_color(
-                                            player_guid_val,
-                                            cust_for_db.customization_param2 as i32,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::EyeColor => {
-                                    debug!("[PORTRAIT] Updating EyeColor");
-                                    player_repos
-                                        .appearance
-                                        .update_eye_color(
-                                            player_guid_val,
-                                            cust_for_db.customization_param2 as i32,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::FacialHair => {
-                                    debug!("[PORTRAIT] Updating FacialHair");
-                                    player_repos
-                                        .appearance
-                                        .update_facial_hair(
-                                            player_guid_val,
-                                            &cust_for_db.customization_param1,
-                                        )
-                                        .await
-                                }
-                                CustomizationSlot::None => {
-                                    debug!("[PORTRAIT] ⏭Skipping None slot");
-                                    Ok(())
-                                }
-                            };
-
-                            if let Err(e) = result {
-                                debug!("[PORTRAIT] Database update failed: {}", e);
-                            } else {
-                                debug!("[PORTRAIT] Database update successful!");
-                            }
-                        });
-                    }
-                } else {
-                    debug!("[PORTRAIT] No player_repositories available (YAML mode?)");
-                }
-
-                let (_, instance_guid, chunk) = character_write_handle.index1();
-                let nearby_players = ZoneInstance::all_players_nearby(
-                    chunk,
-                    instance_guid,
-                    characters_table_read_handle,
-                );
-
-                let update_packet = TunneledPacket {
-                    unknown1: true,
-                    inner: UpdateCustomizations {
-                        guid: player_guid(sender),
-                        is_preview: false,
-                        customizations: vec![customization.clone()],
-                    },
-                };
-
-                debug!(
-                    "[PORTRAIT] Broadcasting customization update to {} nearby players",
-                    nearby_players.len()
-                );
-
-                Ok(vec![Broadcast::Multi(
-                    nearby_players,
-                    vec![GamePacket::serialize(&update_packet)],
-                )])
+                let equipped = player
+                    .battle_classes
+                    .get(&player.active_battle_class)
+                    .map(|class| {
+                        class
+                            .items
+                            .iter()
+                            .map(|(slot, item)| (*slot, item.guid))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Some(attachments(game, &equipped).and_then(|items| {
+                    from_customizations(guid, &player.customizations, game.customizations(), items)
+                }))
             },
-        })
+        });
+    if let Some(result) = online {
+        return result.map(Some);
+    }
+    let Some(repos) = game.player_repositories() else {
+        return Err(data_error("portrait requires player repositories"));
+    };
+
+    if tokio::runtime::Handle::try_current().is_ok() {
+        return Err(data_error(
+            "offline portrait lookup called inside an async runtime",
+        ));
+    }
+    crate::DB_RUNTIME.block_on(async {
+        let Some(player) = repos
+            .player
+            .get_by_guid(guid)
+            .await
+            .map_err(|e| data_error(format!("portrait player lookup: {e}")))?
+        else {
+            return Ok(None);
+        };
+        let row = repos
+            .appearance
+            .get_by_player_guid(guid)
+            .await
+            .map_err(|e| data_error(format!("portrait appearance lookup: {e}")))?
+            .ok_or_else(|| data_error("portrait appearance row missing"))?;
+        let items = repos
+            .battle_class_items
+            .get_by_player_and_class(guid, player.active_battle_class)
+            .await
+            .map_err(|e| data_error(format!("portrait loadout lookup: {e}")))?;
+        let mut equipped = BTreeMap::new();
+        for item in items {
+            let slot = EquipmentSlot::from_database_id(item.equipment_slot)
+                .ok_or_else(|| data_error("invalid portrait equipment slot"))?;
+            if equipped.insert(slot, item.item_guid).is_some() {
+                return Err(data_error("duplicate portrait equipment slot"));
+            }
+        }
+        from_persisted(row, attachments(game, &equipped)?).map(Some)
+    })
 }
 
-fn process_set_portrait(
-    _game_server: &GameServer,
+pub fn process_portrait_packet(
+    game: &GameServer,
     cursor: &mut Cursor<&[u8]>,
-    _sender: u32,
+    sender: u32,
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
-    let player_guid = cursor.read_u32::<LittleEndian>()?;
-    let unknown1 = cursor.read_u32::<LittleEndian>()?;
-    let portrait_type: String = DeserializePacket::deserialize(cursor)?;
+    match u16::deserialize(cursor)? {
+        1 => {
+            let request = GeneratePortraitRequest::deserialize(cursor)?;
+            require_end(cursor)?;
 
-    debug!(
-        "[PORTRAIT] SetPortrait: player_guid={}, unknown={}, portrait_type={}",
-        player_guid, unknown1, portrait_type
-    );
+            crate::info!("[PORTRAIT] generation requested by {} flag={} p1={} p2={}; parameter semantics unresolved; images are generated on Headshot data requests",
+                sender, request.flag, request.parameter1, request.parameter2);
+            Ok(vec![])
+        }
+        3 => {
+            let request = PortraitDataRequest::deserialize(cursor)?;
+            if !*ENABLED {
+                crate::debug!(
+                    "[PORTRAIT] response disabled; target={} kind={}",
+                    request.player_guid,
+                    request.kind.as_str()
+                );
+                return Ok(vec![]);
+            }
 
-    Ok(Vec::new())
+            if request.player_guid == 0 || request.player_guid > u32::MAX as u64 {
+                return Ok(vec![]);
+            }
+            let appearance = match snapshot(game, request.player_guid) {
+                Ok(Some(appearance)) => appearance,
+                Ok(None) => {
+                    crate::info!("[PORTRAIT] target {} not found", request.player_guid);
+                    return Ok(vec![]);
+                }
+                Err(error) => {
+                    crate::info!(
+                        "[PORTRAIT] target {} unavailable: {}",
+                        request.player_guid,
+                        error
+                    );
+                    return Ok(vec![]);
+                }
+            };
+            if let Err(reason) = appearance.validate() {
+                crate::info!(
+                    "[PORTRAIT] target {} rejected: {}",
+                    request.player_guid,
+                    reason
+                );
+                return Ok(vec![]);
+            }
+            let model = appearance.body_model;
+            let equipment_count = appearance.attachments.len();
+            let image = if request.kind == PortraitKind::Headshot {
+                super::headshot::image(&appearance)
+            } else {
+                vec![]
+            };
+            let image_bytes = image.len();
+            let response = PortraitDataResponse {
+                kind: request.kind,
+                appearance,
+                image,
+            };
+            let bytes = GamePacket::serialize(&response);
+            crate::info!("[PORTRAIT] response target={} requester={} kind={} model={} attachments={} bytes={} image_bytes={}",
+                request.player_guid, sender, request.kind.as_str(), model, equipment_count, bytes.len(), image_bytes);
+            Ok(vec![Broadcast::Single(
+                sender,
+                vec![wrap_in_tunneled_client(&bytes)],
+            )])
+        }
+        other => {
+            crate::debug!("[PORTRAIT] unsupported subtype {}", other);
+            Ok(vec![])
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn portrait_snapshot_uses_resolved_customizations_and_preserves_colors() {
+        let mut catalog = BTreeMap::new();
+        let mut selected = BTreeMap::new();
+        for (slot, id, name, value) in [
+            (CustomizationSlot::BodyModel, 18, "", 484),
+            (CustomizationSlot::HeadModel, 11, "CloneHead", 0),
+            (CustomizationSlot::HairColor, 14, "", 48),
+            (CustomizationSlot::EyeColor, 15, "", 3),
+        ] {
+            catalog.insert(
+                id,
+                Customization {
+                    guid: id,
+                    customization_slot: slot,
+                    customization_param1: name.into(),
+                    customization_param2: value,
+                    comment: serde::de::IgnoredAny,
+                },
+            );
+            selected.insert(slot, id);
+        }
+        let result = from_customizations(2, &selected, &catalog, vec![]).unwrap();
+        assert_eq!(
+            (result.body_model, result.hair_color, result.eye_color),
+            (484, 48, 3)
+        );
+        assert_eq!(result.head_model, "CloneHead");
+        assert!(result.validate().is_ok());
+        catalog.remove(&11);
+        assert!(from_customizations(2, &selected, &catalog, vec![]).is_err());
+    }
 }

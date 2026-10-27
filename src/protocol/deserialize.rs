@@ -1,11 +1,14 @@
 use crate::protocol::hash::{compute_crc, CrcHash};
 use crate::protocol::{DisconnectReason, Packet, ProtocolOpCode, Session};
 use byteorder::{BigEndian, ReadBytesExt};
-use miniz_oxide::inflate::{decompress_to_vec_zlib, DecompressError};
+use miniz_oxide::inflate::{decompress_to_vec_zlib_with_limit, DecompressError};
 use std::io::{Cursor, Error, Read};
 use std::mem::size_of;
 
 use super::hash::{CrcSeed, CrcSize};
+
+const MAX_INFLATED_PACKET_BYTES: usize = 65536;
+const MAX_MULTI_PACKET_DEPTH: usize = 16;
 
 #[allow(dead_code)]
 #[non_exhaustive]
@@ -102,7 +105,10 @@ fn deserialize_session_reply(data: &[u8]) -> Result<Vec<Packet>, DeserializeErro
     )])
 }
 
-fn deserialize_multi_packet(data: &[u8]) -> Result<Vec<Packet>, DeserializeError> {
+fn deserialize_multi_packet(data: &[u8], depth: usize) -> Result<Vec<Packet>, DeserializeError> {
+    if depth >= MAX_MULTI_PACKET_DEPTH {
+        return Err(DeserializeError::BadSubPacketLength);
+    }
     let mut offset = 0;
     let mut cursor = Cursor::new(data);
     let mut packets = Vec::new();
@@ -112,7 +118,7 @@ fn deserialize_multi_packet(data: &[u8]) -> Result<Vec<Packet>, DeserializeError
         offset += new_offset;
         cursor.set_position(offset as u64);
 
-        if packet_length as usize > data[offset..].len() {
+        if packet_length < size_of::<u16>() as u32 || packet_length as usize > data[offset..].len() {
             return Err(DeserializeError::BadSubPacketLength);
         }
 
@@ -121,7 +127,7 @@ fn deserialize_multi_packet(data: &[u8]) -> Result<Vec<Packet>, DeserializeError
         let remaining_length = packet_length as usize - size_of::<u16>();
 
         let mut new_packets =
-            deserialize_packet_data(&data[offset..(offset + remaining_length)], op_code)?;
+            deserialize_packet_data(&data[offset..(offset + remaining_length)], op_code, depth + 1)?;
         packets.append(&mut new_packets);
         offset += remaining_length;
     }
@@ -241,11 +247,12 @@ fn deserialize_remap_connection(data: &[u8]) -> Result<Vec<Packet>, DeserializeE
 fn deserialize_packet_data(
     data: &[u8],
     op_code: ProtocolOpCode,
+    depth: usize,
 ) -> Result<Vec<Packet>, DeserializeError> {
     match op_code {
         ProtocolOpCode::SessionRequest => deserialize_session_request(data),
         ProtocolOpCode::SessionReply => deserialize_session_reply(data),
-        ProtocolOpCode::MultiPacket => deserialize_multi_packet(data),
+        ProtocolOpCode::MultiPacket => deserialize_multi_packet(data, depth),
         ProtocolOpCode::Disconnect => deserialize_disconnect_reason(data),
         ProtocolOpCode::Heartbeat => Ok(vec![Packet::Heartbeat]),
         ProtocolOpCode::NetStatusRequest => deserialize_net_status_request(data),
@@ -280,17 +287,19 @@ pub fn deserialize_packet(
             0
         } + size_of::<u16>();
 
+        if session.crc_length > 4 {
+            return Err(DeserializeError::BadSubPacketLength);
+        }
         let crc_offset = data
             .len()
             .checked_sub(session.crc_length as usize)
             .unwrap_or(data_offset);
+        if crc_offset < data_offset || crc_offset > data.len() {
+            return Err(DeserializeError::BadSubPacketLength);
+        }
         cursor.set_position(crc_offset as u64);
         let expected_hash = cursor.read_uint::<BigEndian>(session.crc_length as usize)? as u32;
 
-        packet_data = data[data_offset..crc_offset].to_vec();
-        if compressed {
-            packet_data = decompress_to_vec_zlib(&packet_data)?;
-        }
         let actual_hash = compute_crc(&data[0..crc_offset], session.crc_seed, session.crc_length);
 
         if actual_hash != expected_hash {
@@ -301,9 +310,40 @@ pub fn deserialize_packet(
                 session.crc_length,
             ));
         }
+        packet_data = data[data_offset..crc_offset].to_vec();
+        if compressed {
+            packet_data = decompress_to_vec_zlib_with_limit(&packet_data, MAX_INFLATED_PACKET_BYTES)?;
+        }
     } else {
         packet_data = data[2..].to_vec();
     }
 
-    deserialize_packet_data(&packet_data, op_code)
+    deserialize_packet_data(&packet_data, op_code, 0)
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+
+    #[test]
+    fn short_and_deep_sub_packets_are_rejected() {
+        assert!(deserialize_multi_packet(&[0, 0], 0).is_err());
+        assert!(deserialize_multi_packet(&[1, 0, 6], 0).is_err());
+        let mut data = vec![2, 0, 6];
+        assert!(deserialize_multi_packet(&data, 0).is_ok());
+        for _ in 0..MAX_MULTI_PACKET_DEPTH {
+            let mut nested = vec![(data.len() + 2) as u8, 0, 3];
+            nested.extend(data);
+            data = nested;
+        }
+        assert!(deserialize_multi_packet(&data, 0).is_err());
+    }
+
+    #[test]
+    fn compressed_packet_expansion_is_bounded() {
+        let oversized = miniz_oxide::deflate::compress_to_vec_zlib(&vec![0; MAX_INFLATED_PACKET_BYTES + 1], 6);
+        assert!(decompress_to_vec_zlib_with_limit(&oversized, MAX_INFLATED_PACKET_BYTES).is_err());
+        let valid = miniz_oxide::deflate::compress_to_vec_zlib(&[1, 2, 3], 6);
+        assert_eq!(decompress_to_vec_zlib_with_limit(&valid, MAX_INFLATED_PACKET_BYTES).unwrap(), vec![1, 2, 3]);
+    }
 }

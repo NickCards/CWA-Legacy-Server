@@ -96,6 +96,56 @@ pub fn clear_pending_fixtures(player: u32) {
     PENDING_FIXTURE_PACKETS.lock().unwrap().remove(&player);
 }
 
+static PENDING_HIGHSCORE_PACKETS: LazyLock<Mutex<HashMap<u32, VecDeque<Vec<u8>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+const HIGHSCORE_BATCH_SIZE: usize = 20;
+
+pub fn enqueue_highscore_packets(player: u32, packets: Vec<Vec<u8>>) {
+    if packets.is_empty() {
+        return;
+    }
+    let mut guard = PENDING_HIGHSCORE_PACKETS.lock().unwrap();
+    let queue = guard.entry(player).or_insert_with(VecDeque::new);
+    for pkt in packets {
+        queue.push_back(pkt);
+    }
+    info!(
+        "[MINIGAME-SCORE] queued {} high-score packet(s) for batched delivery to player {}",
+        queue.len(),
+        player
+    );
+}
+
+pub fn drain_highscore_batches() -> Vec<Broadcast> {
+    let mut guard = PENDING_HIGHSCORE_PACKETS.lock().unwrap();
+    let mut broadcasts = Vec::new();
+    let mut empty_players = Vec::new();
+
+    for (&player, queue) in guard.iter_mut() {
+        if queue.is_empty() {
+            empty_players.push(player);
+            continue;
+        }
+        let batch_size = HIGHSCORE_BATCH_SIZE.min(queue.len());
+        let batch: Vec<Vec<u8>> = queue.drain(..batch_size).collect();
+        broadcasts.push(Broadcast::Single(player, batch));
+        if queue.is_empty() {
+            empty_players.push(player);
+        }
+    }
+
+    for player in empty_players {
+        guard.remove(&player);
+    }
+
+    broadcasts
+}
+
+pub fn clear_pending_highscores(player: u32) {
+    PENDING_HIGHSCORE_PACKETS.lock().unwrap().remove(&player);
+}
+
 static PREVIEW_FIXTURE_COUNTER: AtomicU16 = AtomicU16::new(0x4000);
 
 const EXIT_ZONE_TEMPLATE: u8 = 24;
@@ -1073,7 +1123,7 @@ pub fn process_housing_packet(
                 let request: TopPopulationRequestData = DeserializePacket::deserialize(cursor)?;
                 let houses = build_all_house_list(game_server);
                 info!(
-                    "[HOUSING] TopPopulationRequest filter={} player_guid={} from player {} — returning {} houses",
+                    "[HOUSING] TopPopulationRequest filter={} player_guid={} from player {} - returning {} houses",
                     request.filter, request.player_guid, sender, houses.len()
                 );
                 let packets: Vec<Vec<u8>> = houses
@@ -1293,7 +1343,7 @@ pub fn process_housing_packet(
                 };
                 let Some((db_id, owner, placement_instance)) = placement else {
                     info!(
-                        "[HOUSING] move for unknown fixture guid {} (player {}) — ignoring",
+                        "[HOUSING] move for unknown fixture guid {} (player {}) - ignoring",
                         request.fixture_guid, sender
                     );
                     return Ok(Vec::new());
@@ -1424,7 +1474,7 @@ pub fn process_housing_packet(
                     .map(|p| (p.item_def_id, p.db_id, p.placed, p.owner));
                 let Some((item_def_id, db_id, placed, owner)) = placement else {
                     info!(
-                        "[HOUSING] pickup for unknown fixture guid {} (player {}) — ignoring",
+                        "[HOUSING] pickup for unknown fixture guid {} (player {}) - ignoring",
                         request.fixture_guid, sender
                     );
                     return Ok(Vec::new());

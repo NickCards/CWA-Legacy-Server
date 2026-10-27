@@ -25,10 +25,9 @@ impl SerializePacket for SetActiveProfileIdPacket {
 
         let packet_size = buffer.len() - start_size;
 
-        debug!("ACTIVE PROFILE DEBUG:");
+        debug!(" ACTIVE PROFILE DEBUG:");
         debug!("   - Establishing Active Profile ID: {}", self.profile_id);
         debug!("   - Player GUID: {}", self.player_guid);
-        debug!("   - Session ID: {}", self.session_id);
         debug!("   - OpCode: 0xa0 (ActiveProfileId)");
         debug!("   - Packet size: {} bytes", packet_size);
         debug!("   - Buffer total size after: {} bytes", buffer.len());
@@ -52,7 +51,7 @@ impl SerializePacket for ActiveProfileIdResponsePacket {
         (if self.is_valid { 1u8 } else { 0u8 }).serialize(buffer);
 
         debug!(
-            "[ACTIVE_PROFILE] ActiveProfileIdResponsePacket: Profile ID={}, Valid={}",
+            "[ACTIVE_PROFILE]  ActiveProfileIdResponsePacket: Profile ID={}, Valid={}",
             self.profile_id, self.is_valid
         );
     }
@@ -68,7 +67,7 @@ impl ActiveProfileHandler {
         let profile_id = (player_guid & 0xFFFFFFFF) as u32;
 
         debug!(
-            "[ACTIVE_PROFILE] Establishing Active Profile ID {} for player GUID {}",
+            "[ACTIVE_PROFILE]  Establishing Active Profile ID {} for player GUID {}",
             profile_id, player_guid
         );
 

@@ -1,6 +1,6 @@
 use crate::NullTerminatedString;
 use byteorder::{LittleEndian, ReadBytesExt};
-use std::io::{BufRead, Cursor, Error, Read};
+use std::io::{BufRead, Cursor, Error, ErrorKind, Read};
 use std::string::FromUtf8Error;
 
 #[non_exhaustive]
@@ -110,8 +110,12 @@ impl DeserializePacket for bool {
 
 impl DeserializePacket for String {
     fn deserialize(cursor: &mut Cursor<&[u8]>) -> Result<String, DeserializePacketError> {
-        let length = cursor.read_u32::<LittleEndian>()?;
-        let mut str_bytes = vec![0; length as usize];
+        let length = cursor.read_u32::<LittleEndian>()? as usize;
+        let remaining = (cursor.get_ref().len() as u64).saturating_sub(cursor.position());
+        if length as u64 > remaining {
+            return Err(Error::new(ErrorKind::UnexpectedEof, "String exceeds packet data").into());
+        }
+        let mut str_bytes = vec![0; length];
         cursor.read_exact(&mut str_bytes)?;
         Ok(String::from_utf8(str_bytes)?)
     }
@@ -139,10 +143,38 @@ impl<T: DeserializePacket> DeserializePacket for Vec<T> {
         let length = cursor.read_u32::<LittleEndian>()?;
 
         for _ in 0..length {
+            let position = cursor.position();
             let item: T = DeserializePacket::deserialize(cursor)?;
+            if cursor.position() <= position {
+                return Err(Error::new(ErrorKind::InvalidData, "Array item consumed no data").into());
+            }
             items.push(item);
         }
 
         Ok(items)
+    }
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+
+    #[test]
+    fn claimed_string_length_cannot_allocate_beyond_packet() {
+        assert!(String::deserialize(&mut Cursor::new(&u32::MAX.to_le_bytes()[..])).is_err());
+        assert!(String::deserialize(&mut Cursor::new(&[3, 0, 0, 0, b'a'][..])).is_err());
+        assert_eq!(String::deserialize(&mut Cursor::new(&[2, 0, 0, 0, b'o', b'k'][..])).unwrap(), "ok");
+        assert_eq!(String::deserialize(&mut Cursor::new(&[0, 0, 0, 0][..])).unwrap(), "");
+    }
+
+    #[test]
+    fn arrays_require_progress_and_preserve_valid_items() {
+        struct Empty;
+        impl DeserializePacket for Empty {
+            fn deserialize(_: &mut Cursor<&[u8]>) -> Result<Self, DeserializePacketError> { Ok(Self) }
+        }
+        assert!(Vec::<Empty>::deserialize(&mut Cursor::new(&u32::MAX.to_le_bytes()[..])).is_err());
+        assert!(Vec::<u8>::deserialize(&mut Cursor::new(&u32::MAX.to_le_bytes()[..])).is_err());
+        assert_eq!(Vec::<u8>::deserialize(&mut Cursor::new(&[2, 0, 0, 0, 7, 9][..])).unwrap(), vec![7, 9]);
     }
 }

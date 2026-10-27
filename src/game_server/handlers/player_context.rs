@@ -28,7 +28,7 @@ impl SerializePacket for SetCurrentPlayerPacket {
         buffer.extend_from_slice(session_bytes);
 
         debug!(
-            "[PLAYER_CONTEXT] SetCurrentPlayerPacket serialized: ID={}, GUID={}, Name={}",
+            "[PLAYER_CONTEXT]  SetCurrentPlayerPacket serialized: ID={}, GUID={}, Name={}",
             self.player_id, self.player_guid, self.player_name
         );
     }
@@ -57,7 +57,7 @@ impl SerializePacket for CurrentPlayerInfoPacket {
         buffer.extend_from_slice(&(context_bytes.len() as u16).to_le_bytes());
         buffer.extend_from_slice(context_bytes);
 
-        debug!("[PLAYER_CONTEXT] CurrentPlayerInfoPacket serialized: DataSource={}, ID={}, Current={}",
+        debug!("[PLAYER_CONTEXT]  CurrentPlayerInfoPacket serialized: DataSource={}, ID={}, Current={}",
               self.data_source_name, self.player_id, self.is_current_player);
     }
 }
@@ -70,7 +70,7 @@ impl PlayerContextHandler {
         cas_session_id: &str,
     ) -> Vec<u8> {
         debug!(
-            "[PLAYER_CONTEXT] Establishing current player context for GUID {}",
+            "[PLAYER_CONTEXT]  Establishing current player context for GUID {}",
             player_data.guid
         );
         let mut packets = Vec::new();
@@ -96,7 +96,7 @@ impl PlayerContextHandler {
         packets.extend(info_buffer);
 
         debug!(
-            "[PLAYER_CONTEXT] Current player context established for GUID {} with player ID {}",
+            "[PLAYER_CONTEXT]  Current player context established for GUID {} with player ID {}",
             player_data.guid, sender
         );
 
@@ -109,7 +109,7 @@ impl PlayerContextHandler {
         cas_session_id: &str,
     ) -> Vec<u8> {
         debug!(
-            "[PLAYER_CONTEXT] Refreshing player context for ID {}",
+            "[PLAYER_CONTEXT]  Refreshing player context for ID {}",
             sender
         );
         let mut packets = Vec::new();
@@ -125,7 +125,7 @@ impl PlayerContextHandler {
         packets.extend(refresh_buffer);
 
         debug!(
-            "[PLAYER_CONTEXT] Player context refreshed for ID {}",
+            "[PLAYER_CONTEXT]  Player context refreshed for ID {}",
             sender
         );
 

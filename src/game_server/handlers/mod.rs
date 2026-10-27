@@ -1,13 +1,18 @@
 use super::{packets::Pos, Broadcast, GameServer, ProcessPacketError};
 
+pub mod ambient_npc;
+pub mod world_reward;
 pub mod authentication;
 pub mod character;
 pub mod chat;
+pub mod combat;
 pub mod command;
 pub mod daily;
 pub mod fleet_commander;
 pub mod force_connection;
 pub mod guid;
+pub(crate) mod headshot;
+pub mod hostile_npc;
 pub mod housing;
 pub mod inventory;
 pub mod item;

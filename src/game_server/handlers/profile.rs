@@ -38,13 +38,13 @@ pub fn process_profile_packet(
     let request = ProfileRequest::deserialize(cursor)?;
 
     debug!(
-        "[PROFILE] ProfileRequest from {} (sub_type={}, target={})",
+        "[PROFILE]  ProfileRequest from {} (sub_type={}, target={})",
         sender, request.sub_type, request.target
     );
 
     if request.target == 0xFFFF_FFFF || request.target == 0 {
         debug!(
-            "[PROFILE] target={:#x} is a sentinel — ignoring",
+            "[PROFILE] target={:#x} is a sentinel - ignoring",
             request.target
         );
         return Ok(Vec::new());
@@ -59,7 +59,7 @@ pub fn process_profile_packet(
 
         other => {
             debug!(
-                "[PROFILE] unhandled sub_type={} (target={}) — ignoring",
+                "[PROFILE]  unhandled sub_type={} (target={}) - ignoring",
                 other, request.target
             );
             Ok(Vec::new())
@@ -76,7 +76,7 @@ fn handle_update_like(
         Some(k) => k,
         None => {
             debug!(
-                "[PROFILE] sub_type=3 like_id={} not found in profile_config — \
+                "[PROFILE] sub_type=3 like_id={} not found in profile_config - \
                  not a Hero/Quote/Hobby; ignoring",
                 like_id
             );
@@ -112,7 +112,7 @@ fn handle_update_like(
     )) {
         Ok(()) => {
             debug!(
-                "[PROFILE] Saved {} selection like_id={} for player_guid={}",
+                "[PROFILE]  Saved {} selection like_id={} for player_guid={}",
                 kind.type_name(),
                 like_id,
                 sender
@@ -120,7 +120,7 @@ fn handle_update_like(
         }
         Err(e) => {
             debug!(
-                "[PROFILE] DB upsert failed for player_guid={} kind={} like_id={}: {}",
+                "[PROFILE]  DB upsert failed for player_guid={} kind={} like_id={}: {}",
                 sender,
                 kind.type_name(),
                 like_id,
@@ -163,7 +163,7 @@ fn handle_top_scores_request(
                         .collect::<Vec<_>>(),
                     Err(e) => {
                         debug!(
-                            "[MINIGAME-LEADERBOARD] DB error loading top scores for stage_guid={}: {}",
+                            "[MINIGAME-LEADERBOARD]  DB error loading top scores for stage_guid={}: {}",
                             stage_guid, e
                         );
                         Vec::new()
@@ -172,7 +172,7 @@ fn handle_top_scores_request(
             }
             Err(e) => {
                 debug!(
-                    "[MINIGAME-LEADERBOARD] runtime create failed: {} — sending empty leaderboard",
+                    "[MINIGAME-LEADERBOARD]  runtime create failed: {} - sending empty leaderboard",
                     e
                 );
                 Vec::new()
@@ -190,7 +190,7 @@ fn handle_top_scores_request(
     let wrapped = wrap_in_tunneled_client(&raw);
 
     debug!(
-        "[MINIGAME-LEADERBOARD] Sent SocialPacketGameTopScores ({} raw, {} wrapped) for stage_guid={} from sender={} (entries={})",
+        "[MINIGAME-LEADERBOARD]  Sent SocialPacketGameTopScores ({} raw, {} wrapped) for stage_guid={} from sender={} (entries={})",
         raw.len(),
         wrapped.len(),
         stage_guid,
@@ -199,7 +199,7 @@ fn handle_top_scores_request(
     );
     let hex_preview: Vec<String> = raw.iter().take(48).map(|b| format!("{:02x}", b)).collect();
     debug!(
-        "[MINIGAME-LEADERBOARD] raw hex (first 48): [{}]",
+        "[MINIGAME-LEADERBOARD]  raw hex (first 48): [{}]",
         hex_preview.join(" ")
     );
 
@@ -242,7 +242,7 @@ pub fn build_social_profile_info_packet(owner: u32, game_server: &GameServer) ->
     if let Some(player_repos) = game_server.player_repositories() {
         match tokio::runtime::Handle::try_current() {
             Ok(_) => {
-                debug!("[PROFILE] called from within a tokio runtime — skipping DB load");
+                debug!("[PROFILE]  called from within a tokio runtime - skipping DB load");
             }
             Err(_) => {
                 let rt =
@@ -305,7 +305,7 @@ pub fn build_social_profile_info_packet(owner: u32, game_server: &GameServer) ->
     let wrapped = wrap_in_tunneled_client(&raw);
 
     debug!(
-        "[PROFILE] Built SocialPacketProfileInfo ({} raw, {} wrapped) for owner={} name='{}' is_online={} last_login={} social={} gear={}",
+        "[PROFILE]  Built SocialPacketProfileInfo ({} raw, {} wrapped) for owner={} name='{}' is_online={} last_login={} social={} gear={}",
         raw.len(),
         wrapped.len(),
         owner,

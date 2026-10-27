@@ -17,6 +17,9 @@ pub const FIXTURE_DISCRIMINANT: u8 = 0x20;
 pub const MOUNT_DISCRIMINANT: u8 = 0x30;
 pub const SABER_DUEL_OPPONENT_DISCRIMINANT: u8 = 0x40;
 pub const PET_DISCRIMINANT: u8 = 0x50;
+pub const HOSTILE_NPC_DISCRIMINANT: u8 = 0x60;
+pub const PROJECTILE_DISCRIMINANT: u8 = 0x70;
+pub const DATABASE_AMBIENT_NPC_DISCRIMINANT: u8 = 0x80;
 
 pub fn npc_guid(discriminant: u8, zone_guid: u64, index: u16) -> u64 {
     ((discriminant as u64) << 56) | ((index as u64) << 40) | zone_guid

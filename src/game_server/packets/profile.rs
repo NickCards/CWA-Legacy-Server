@@ -92,7 +92,7 @@ impl SerializePacket for DataSourcePacket {
         self.data.serialize(buffer);
 
         crate::debug!(
-            "[DATASOURCE] Serialized DataSource: {} with {} bytes",
+            "[DATASOURCE]  Serialized DataSource: {} with {} bytes",
             self.data_source_name,
             buffer.len()
         );
@@ -115,7 +115,7 @@ impl SerializePacket for SelectedSocialProfileDataSourcePacket {
         self.data.serialize(buffer);
 
         crate::debug!(
-            "[DATASOURCE] Serialized SelectedSocialProfile DataSource with {} bytes",
+            "[DATASOURCE]  Serialized SelectedSocialProfile DataSource with {} bytes",
             buffer.len()
         );
     }
@@ -137,7 +137,7 @@ impl SerializePacket for PlayerInfoDataSourcePacket {
         self.data.serialize(buffer);
 
         crate::debug!(
-            "[DATASOURCE] Serialized PlayerInfo DataSource with {} bytes",
+            "[DATASOURCE]  Serialized PlayerInfo DataSource with {} bytes",
             buffer.len()
         );
     }

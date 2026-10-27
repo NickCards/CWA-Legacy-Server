@@ -36,6 +36,7 @@ use crate::{
 use super::{
     distance3_pos,
     guid::{Guid, IndexedGuid},
+    hostile_npc::HostileNpc,
     housing::fixture_packets,
     inventory::wield_type_from_slot,
     lock_enforcer::CharacterReadGuard,
@@ -216,7 +217,7 @@ impl BaseNpc {
             return None;
         }
 
-        debug!("AddNpc DEBUG: guid={}, model_id={}, name_id={}, pos=({}, {}, {}), scale={}, wield_type={:?}, visible={}, spawn_anim={}",
+        debug!("    AddNpc DEBUG: guid={}, model_id={}, name_id={}, pos=({}, {}, {}), scale={}, wield_type={:?}, visible={}, spawn_anim={}",
             Guid::guid(character),
             self.model_id,
             self.name_id,
@@ -425,6 +426,13 @@ impl TickableStep {
         match self.spawned_state {
             SpawnedState::Always => {
                 if !character.is_spawned {
+                    if let CharacterType::AmbientNpc(npc) = &mut character.character_type {
+                        use rand::seq::SliceRandom;
+                        if let Some(pos) = npc.behavior.possible_positions.choose(&mut thread_rng()) {
+                            character.pos = *pos;
+                        }
+                        if npc.behavior.orb_credits.is_some() { npc.behavior.orb_claim_id = uuid::Uuid::new_v4(); }
+                    }
                     character.is_spawned = true;
                     packets_for_all.extend(character.add_packets(
                         false,
@@ -936,12 +944,67 @@ pub struct AmbientNpcConfig {
     #[serde(flatten)]
     pub base_npc: BaseNpcConfig,
     pub procedure_on_interact: Option<Vec<TickableProcedureReference>>,
+    #[serde(default)]
+    pub possible_model_ids: Vec<u32>,
+    #[serde(flatten)]
+    pub visuals: AmbientNpcVisuals,
+    #[serde(flatten)]
+    pub behavior: AmbientNpcBehavior,
+}
+
+#[derive(Clone, Default, Deserialize)]
+pub struct AmbientNpcBehavior {
+    pub active_month_utc: Option<u32>,
+    pub minigame_stage_group_guid: Option<i32>,
+    pub notification_icon: Option<u32>,
+    #[serde(default)]
+    pub possible_positions: Vec<Pos>,
+    pub orb_credits: Option<u32>,
+    #[serde(skip)]
+    pub orb_claim_id: uuid::Uuid,
+}
+
+pub fn active_in_month(month: Option<u32>, date: chrono::DateTime<chrono::Utc>) -> bool {
+    use chrono::Datelike;
+    month.is_none_or(|month| month == date.month())
+}
+
+#[derive(Clone, Deserialize)]
+pub struct AmbientNpcVisuals {
+    #[serde(default)]
+    pub composite_effect_id: u32,
+    #[serde(default)]
+    pub sub_title_id: u32,
+    #[serde(default = "default_true")]
+    pub use_terrain_model: bool,
+    #[serde(default = "default_true")]
+    pub clickable: bool,
+    #[serde(default)]
+    pub head_customization_override: String,
+    #[serde(default)]
+    pub enable_camera_clipping: bool,
+}
+
+impl Default for AmbientNpcVisuals {
+    fn default() -> Self {
+        Self {
+            composite_effect_id: 0,
+            sub_title_id: 0,
+            use_terrain_model: true,
+            clickable: true,
+            head_customization_override: String::new(),
+            enable_camera_clipping: false,
+        }
+    }
 }
 
 #[derive(Clone)]
 pub struct AmbientNpc {
     pub base_npc: BaseNpc,
     pub procedure_on_interact: Option<Vec<TickableProcedureReference>>,
+    pub possible_model_ids: Vec<u32>,
+    pub visuals: AmbientNpcVisuals,
+    pub behavior: AmbientNpcBehavior,
 }
 
 impl AmbientNpc {
@@ -950,12 +1013,21 @@ impl AmbientNpc {
         character: &CharacterStats,
         override_is_spawned: bool,
     ) -> Vec<Vec<u8>> {
-        let Some((add_npc, enable_interaction)) =
+        if !active_in_month(self.behavior.active_month_utc, chrono::Utc::now()) {
+            return Vec::new();
+        }
+        let Some((mut add_npc, enable_interaction)) =
             self.base_npc.add_packets(character, override_is_spawned)
         else {
             return Vec::new();
         };
-        let packets = vec![
+        add_npc.composite_effect = self.visuals.composite_effect_id;
+        add_npc.sub_title_id = self.visuals.sub_title_id;
+        add_npc.override_terrain_model = !self.visuals.use_terrain_model;
+        add_npc.collision = self.visuals.clickable;
+        add_npc.pet_customization_model_name1 = self.visuals.head_customization_override.clone();
+        add_npc.hide_despawn_fade = self.visuals.enable_camera_clipping;
+        let mut packets = vec![
             GamePacket::serialize(&TunneledPacket {
                 unknown1: true,
                 inner: add_npc,
@@ -968,6 +1040,18 @@ impl AmbientNpc {
             }),
         ];
 
+        if let Some(icon_id) = self.behavior.notification_icon {
+            packets.push(GamePacket::serialize(&TunneledPacket {
+                unknown1: true,
+                inner: AddNotifications { notifications: vec![SingleNotification {
+                    guid: Guid::guid(character), unknown1: 0, unknown2: false,
+                    notification: Some(NotificationData {
+                        unknown1: 0, icon_id, unknown3: 0, name_id: 0,
+                        unknown4: 0, hide_icon: false, unknown6: 0,
+                    }),
+                }] },
+            }));
+        }
         packets
     }
 
@@ -1001,6 +1085,9 @@ impl From<AmbientNpcConfig> for AmbientNpc {
         AmbientNpc {
             base_npc: value.base_npc.into(),
             procedure_on_interact: value.procedure_on_interact,
+            possible_model_ids: value.possible_model_ids,
+            visuals: value.visuals,
+            behavior: value.behavior,
         }
     }
 }
@@ -1220,12 +1307,25 @@ pub struct PreviousLocation {
 
 #[derive(Clone)]
 pub struct Player {
+    pub pending_world_reward: Option<super::world_reward::PendingWorldReward>,
+    pub pending_tcg_redemption: Option<crate::card_assault::redemption::PendingRedemption>,
     pub first_load: bool,
     pub ready: bool,
     pub name: Name,
     pub squad_guid: Option<u64>,
     pub member: bool,
     pub credits: u32,
+
+    pub hp: i32,
+    pub max_hp: i32,
+
+    pub combat_target: Option<u64>,
+
+    pub auto_attacking: bool,
+
+    pub next_attack_ready: Instant,
+
+    pub shot_counter: u16,
     pub battle_classes: BTreeMap<u32, BattleClass>,
     pub active_battle_class: u32,
     pub inventory: BTreeSet<u32>,
@@ -1237,6 +1337,9 @@ pub struct Player {
 }
 
 impl Player {
+
+    pub const DEFAULT_MAX_HP: i32 = 1000;
+
     pub fn add_packets(
         &self,
         character: &CharacterStats,
@@ -1461,7 +1564,7 @@ impl Player {
         }
 
         debug!(
-            "Cleared {} existing weapon items for player",
+            " Cleared {} existing weapon items for player",
             original_items.len()
         );
 
@@ -1483,7 +1586,7 @@ impl Player {
         }
 
         debug!(
-            "Equipped default sabers for player: hilt={}, shape={}, color={}",
+            " Equipped default sabers for player: hilt={}, shape={}, color={}",
             default_hilt, default_shape, default_color
         );
 
@@ -1518,7 +1621,7 @@ impl Player {
             battle_class.items.insert(slot, item);
         }
 
-        debug!("Restored {} original items for player", count);
+        debug!(" Restored {} original items for player", count);
     }
 }
 
@@ -1555,6 +1658,7 @@ pub enum CharacterType {
     Transport(Transport),
     Player(Box<Player>),
     Fixture(u64, CurrentFixture),
+    HostileNpc(Box<HostileNpc>),
 }
 
 #[derive(Copy, Clone, Eq, PartialOrd, PartialEq, Ord, Sequence)]
@@ -1565,6 +1669,7 @@ pub enum CharacterCategory {
     NpcAutoInteractableTickable(TickableNpcSynchronization),
     NpcTickable(TickableNpcSynchronization),
     NpcBasic,
+    NpcHostile,
 }
 
 #[derive(Clone)]
@@ -1600,13 +1705,26 @@ impl NpcTemplate {
         keys_to_guid: &HashMap<&String, u64>,
     ) -> Character {
         let guid = self.guid(instance_guid);
+        let mut character_type = self.character_type.clone();
+        if let CharacterType::AmbientNpc(npc) = &mut character_type {
+            use rand::seq::SliceRandom;
+            if npc.behavior.orb_credits.is_some() { npc.behavior.orb_claim_id = uuid::Uuid::new_v4(); }
+            if let Some(model_id) = npc.possible_model_ids.choose(&mut thread_rng()) {
+                npc.base_npc.model_id = *model_id;
+            }
+        }
+        let is_spawned = match &character_type {
+            CharacterType::AmbientNpc(npc) => self.is_spawned
+                && active_in_month(npc.behavior.active_month_utc, chrono::Utc::now()),
+            _ => self.is_spawned,
+        };
         Character {
             stats: CharacterStats {
                 guid,
                 pos: self.pos,
                 rot: self.rot,
                 scale: self.scale,
-                character_type: self.character_type.clone(),
+                character_type,
                 mount: self.mount_id.map(|mount_id| CharacterMount {
                     mount_id,
                     mount_guid: mount_guid(guid),
@@ -1628,7 +1746,7 @@ impl NpcTemplate {
                     mount_multiplier: 1.0,
                 },
                 cursor: self.cursor,
-                is_spawned: self.is_spawned,
+                is_spawned,
                 name: None,
                 squad_guid: None,
             },
@@ -1735,6 +1853,9 @@ impl CharacterStats {
                 self.rot,
                 self.scale,
             ),
+            CharacterType::HostileNpc(hostile_npc) => {
+                hostile_npc.add_packets(self, override_is_spawned)
+            }
         }
     }
 
@@ -1846,6 +1967,7 @@ impl
                     true => CharacterCategory::PlayerReady,
                     false => CharacterCategory::PlayerUnready,
                 },
+                CharacterType::HostileNpc(_) => CharacterCategory::NpcHostile,
                 _ => match (self.stats.auto_interact_radius > 0.0, self.tickable()) {
                     (true, true) => {
                         CharacterCategory::NpcAutoInteractableTickable(tickable_synchronization)
@@ -2035,6 +2157,21 @@ impl Character {
         item_definitions: &BTreeMap<u32, ItemDefinition>,
         customizations: &BTreeMap<u32, Customization>,
     ) -> Vec<Broadcast> {
+        if let CharacterType::AmbientNpc(npc) = &self.stats.character_type {
+            if let Some(month) = npc.behavior.active_month_utc {
+                let active = active_in_month(Some(month), chrono::Utc::now());
+                if self.stats.is_spawned != active {
+                    self.stats.is_spawned = active;
+                    let packets = if active {
+                        self.stats.add_packets(false, mount_configs, item_definitions, customizations)
+                    } else {
+                        self.stats.remove_packets(RemovalMode::Immediate)
+                    };
+                    return vec![Broadcast::Multi(nearby_player_guids.to_vec(), packets)];
+                }
+                return Vec::new();
+            }
+        }
         self.tickable_procedure_tracker.tick(
             &mut self.stats,
             now,
@@ -2078,6 +2215,14 @@ impl Character {
 
         let broadcast_supplier = match &self.stats.character_type {
             CharacterType::AmbientNpc(ambient_npc) => {
+                if !self.stats.is_spawned || !active_in_month(ambient_npc.behavior.active_month_utc, chrono::Utc::now()) {
+                    return coerce_to_broadcast_supplier(|_| Ok(Vec::new()));
+                }
+                if let Some(group) = ambient_npc.behavior.minigame_stage_group_guid {
+                    return coerce_to_broadcast_supplier(move |server| {
+                        super::minigame::show_stage_group_instance(group, requester, server)
+                    });
+                }
                 new_procedure = ambient_npc.interact(self);
                 coerce_to_broadcast_supplier(|_| Ok(Vec::new()))
             }
@@ -2095,5 +2240,6 @@ impl Character {
 
     fn tickable(&self) -> bool {
         self.tickable_procedure_tracker.tickable()
+            || matches!(&self.stats.character_type, CharacterType::AmbientNpc(npc) if npc.behavior.active_month_utc.is_some())
     }
 }

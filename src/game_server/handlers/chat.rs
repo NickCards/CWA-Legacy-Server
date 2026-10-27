@@ -11,13 +11,32 @@ use crate::game_server::{
     },
     Broadcast, GameServer, ProcessPacketError, ProcessPacketErrorType,
 };
+use crate::info;
 
 use super::{
     guid::GuidTableIndexer,
+    hostile_npc::kill_hostile_npcs_near_player,
     lock_enforcer::CharacterLockRequest,
     unique_guid::{player_guid, shorten_player_guid},
     zone::ZoneInstance,
 };
+
+fn try_process_chat_command(
+    text: &str,
+    sender: u32,
+    game_server: &GameServer,
+) -> Option<Vec<Broadcast>> {
+    let trimmed = text.trim();
+    if !trimmed.starts_with('/') && !trimmed.starts_with('!') {
+        return None;
+    }
+    let command = trimmed[1..].to_lowercase();
+    info!("[CHAT] Player {} issued chat command: {}", sender, command);
+    match command.as_str() {
+        "killnpc" => Some(kill_hostile_npcs_near_player(sender, game_server)),
+        _ => None,
+    }
+}
 
 pub fn process_chat_packet(
     cursor: &mut Cursor<&[u8]>,
@@ -28,13 +47,20 @@ pub fn process_chat_packet(
     match ChatOpCode::try_from(raw_op_code) {
         Ok(op_code) => match op_code {
             ChatOpCode::SendMessage => {
+                let mut message = SendMessage::deserialize(cursor)?;
+
+                if let Some(broadcasts) =
+                    try_process_chat_command(&message.payload.message, sender, game_server)
+                {
+                    return Ok(broadcasts);
+                }
+
                 game_server
                     .lock_enforcer()
                     .read_characters(|_| CharacterLockRequest {
                         read_guids: Vec::new(),
                         write_guids: Vec::new(),
                         character_consumer: |characters_table_read_handle, _, _, _| {
-                            let mut message = SendMessage::deserialize(cursor)?;
                             message.payload.sender_guid = player_guid(sender);
                             message.payload.channel_name.first_name = characters_table_read_handle
                                 .index2(player_guid(sender))

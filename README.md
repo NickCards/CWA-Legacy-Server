@@ -1,5 +1,3 @@
-![Oxide logo](logo.png)
-
 **Oxide** is an open source game server compatible with the Clone Wars Adventures client from 2014.
 
 **This project is neither affiliated with nor supported by The Walt Disney Company or Daybreak Game Company, formerly 
@@ -12,6 +10,12 @@ Sony Online Entertainment.**
 # About
 This is the **CWA Legacy** game server code, built on the open-source Oxide server for the 2014 Clone Wars Adventures client.
 
+This source includes the game world's integration adapters for external persistence, portraits and card-game services. Those services, their implementations, deployment configuration, credentials and database migrations are not included.
+
+# Building
+
+Build the game server with `cargo build --locked`. Run its self-contained tests with `cargo test --locked`. A working deployment also requires separately configured external services; building this repository does not supply them. Optional service integrations require explicit configuration and contain no preset service addresses or credentials.
+
 # License
 This server is licensed under the GNU Affero General Public License v3. In particular, please note this section of the 
 license:
@@ -20,7 +24,3 @@ license:
 > modified version running there to the users of that server. Therefore, public use of a modified version, on a publicly 
 > accessible server, gives the public access to the source code of the modified version.
 
-# Why "Oxide"?
-* The server is written in Rust (ferric oxide).
-* Chemically, bonding one or more oxygen atoms with another group of atoms creates an oxide. Similarly, connecting the original client with this server makes the game playable.
-* It doesn't include trademarked words or phrases.

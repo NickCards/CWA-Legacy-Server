@@ -81,30 +81,30 @@ pub fn process_inventory_packet(
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     let raw_op_code = cursor.read_u16::<LittleEndian>()?;
     debug!(
-        "[INVENTORY] Received inventory packet: opcode=0x{:02x} ({}) from sender {}",
+        "[INVENTORY]  Received inventory packet: opcode=0x{:02x} ({}) from sender {}",
         raw_op_code, raw_op_code, sender
     );
 
     match InventoryOpCode::try_from(raw_op_code) {
         Ok(op_code) => match op_code {
             InventoryOpCode::UnequipSlot => {
-                debug!("[INVENTORY] Processing UnequipSlot");
+                debug!("[INVENTORY]  Processing UnequipSlot");
                 process_unequip_slot(game_server, cursor, sender)
             }
             InventoryOpCode::EquipGuid => {
-                debug!("[INVENTORY] Processing EquipGuid");
+                debug!("[INVENTORY]  Processing EquipGuid");
                 process_equip_guid(game_server, cursor, sender)
             }
             InventoryOpCode::EquipSaber => {
-                debug!("[INVENTORY] Processing EquipSaber");
+                debug!("[INVENTORY]  Processing EquipSaber");
                 process_equip_saber(game_server, cursor, sender)
             }
             InventoryOpCode::PreviewCustomization => {
-                debug!("[INVENTORY] Processing PreviewCustomization");
+                debug!("[INVENTORY]  Processing PreviewCustomization");
                 process_preview_customization(game_server, cursor, sender)
             }
             InventoryOpCode::EquipCustomization => {
-                debug!("[INVENTORY] Processing EquipCustomization");
+                debug!("[INVENTORY]  Processing EquipCustomization");
                 process_equip_customization(game_server, cursor, sender)
             }
         },
@@ -273,7 +273,7 @@ pub fn customizations_from_item_guids(
             if customization.customization_slot == CustomizationSlot::BodyModel
                 && !is_direct_species_change
             {
-                debug!("[CUSTOMIZATION] ⏭Skipping BodyModel {} (not a direct species change, item={})",
+                debug!("[CUSTOMIZATION]  Skipping BodyModel {} (not a direct species change, item={})",
                       customization.guid, customization_item_guid);
                 continue;
             }
@@ -288,12 +288,12 @@ pub fn customizations_from_item_guids(
                 if body_model_guid >= 180000 && body_model_guid <= 180012 {
                     let head_model_guid = body_model_guid - 70000;
                     if let Some(head_customization) = customizations.get(&head_model_guid) {
-                        debug!("[CUSTOMIZATION] Auto-including HeadModel {} for BodyModel {} (direct species change)",
+                        debug!("[CUSTOMIZATION]  Auto-including HeadModel {} for BodyModel {} (direct species change)",
                               head_model_guid, body_model_guid);
                         result.push(head_customization.clone());
                     } else {
                         debug!(
-                            "[CUSTOMIZATION] HeadModel {} not found for BodyModel {}",
+                            "[CUSTOMIZATION]  HeadModel {} not found for BodyModel {}",
                             head_model_guid, body_model_guid
                         );
                     }
@@ -651,13 +651,13 @@ fn process_equip_customization(
     sender: u32,
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     debug!(
-        "[CUSTOMIZATION] process_equip_customization called for sender {}",
+        "[CUSTOMIZATION]  process_equip_customization called for sender {}",
         sender
     );
 
     let equip_customization: EquipCustomization = DeserializePacket::deserialize(cursor)?;
     debug!(
-        "[CUSTOMIZATION] Received EquipCustomization: item_guid={}",
+        "[CUSTOMIZATION]  Received EquipCustomization: item_guid={}",
         equip_customization.item_guid
     );
 
@@ -697,7 +697,7 @@ fn process_equip_customization(
                     0
                 };
 
-                debug!("[CUSTOMIZATION] Cost for item {}: {} credits (player has {})",
+                debug!("[CUSTOMIZATION]  Cost for item {}: {} credits (player has {})",
                       equip_customization.item_guid, cost, player.credits);
 
                 if cost > player.credits {
@@ -705,7 +705,7 @@ fn process_equip_customization(
                 }
                 player.credits -= cost;
                 let new_credits = player.credits;
-                debug!("[CUSTOMIZATION] Credits deducted. New balance: {}", new_credits);
+                debug!("[CUSTOMIZATION]  Credits deducted. New balance: {}", new_credits);
 
                 let customizations_to_apply = customizations_from_item_guids(
                     sender,
@@ -714,7 +714,7 @@ fn process_equip_customization(
                     game_server.customization_item_mappings(),
                 )?;
 
-                debug!("[CUSTOMIZATION] Found {} customizations to apply", customizations_to_apply.len());
+                debug!("[CUSTOMIZATION]  Found {} customizations to apply", customizations_to_apply.len());
                 for c in &customizations_to_apply {
                     debug!("[CUSTOMIZATION]   - Slot: {:?}, Guid: {}, Param1: {}, Param2: {}",
                           c.customization_slot, c.guid, c.customization_param1, c.customization_param2);
@@ -726,19 +726,19 @@ fn process_equip_customization(
                         .insert(customization.customization_slot, customization.guid);
                 }
 
-                debug!("[CUSTOMIZATION] Attempting to persist to database...");
+                debug!("[CUSTOMIZATION]  Attempting to persist to database...");
                 if let Some(player_repos) = game_server.player_repositories() {
                     let player_guid_val = player_guid(sender);
-                    debug!("[CUSTOMIZATION] player_repositories available for player_guid {}", player_guid_val);
+                    debug!("[CUSTOMIZATION]  player_repositories available for player_guid {}", player_guid_val);
 
                     let customizations_for_db = customizations_to_apply.clone();
-                    debug!("[CUSTOMIZATION] Cloned {} customizations for DB update", customizations_for_db.len());
+                    debug!("[CUSTOMIZATION]  Cloned {} customizations for DB update", customizations_for_db.len());
 
                     if let Ok(rt) = Ok::<&'static tokio::runtime::Runtime, std::io::Error>(&*crate::DB_RUNTIME) {
-                        debug!("[CUSTOMIZATION] Tokio runtime created, executing DB updates...");
+                        debug!("[CUSTOMIZATION]  Tokio runtime created, executing DB updates...");
                         rt.block_on(async {
                             for customization in &customizations_for_db {
-                                debug!("[CUSTOMIZATION] Updating slot {:?} in database...", customization.customization_slot);
+                                debug!("[CUSTOMIZATION]  Updating slot {:?} in database...", customization.customization_slot);
                                 let result = match customization.customization_slot {
                                     CustomizationSlot::HeadModel => {
                                         player_repos.appearance.update_head_model(
@@ -794,27 +794,27 @@ fn process_equip_customization(
                                         ).await
                                     }
                                     CustomizationSlot::None => {
-                                        debug!("[CUSTOMIZATION] ⏭Skipping None slot");
+                                        debug!("[CUSTOMIZATION]  Skipping None slot");
 
                                         Ok(())
                                     }
                                 };
 
                                 if let Err(e) = result {
-                                    info!("[CUSTOMIZATION] Failed to persist customization {:?} to database: {}",
+                                    info!("[CUSTOMIZATION]  Failed to persist customization {:?} to database: {}",
                                           customization.customization_slot, e);
                                 } else {
-                                    debug!("[CUSTOMIZATION] Saved customization {:?} (guid: {}) to database for player {}",
+                                    debug!("[CUSTOMIZATION]  Saved customization {:?} (guid: {}) to database for player {}",
                                           customization.customization_slot, customization.guid, player_guid_val);
                                 }
                             }
                         });
-                        debug!("[CUSTOMIZATION] Database updates complete");
+                        debug!("[CUSTOMIZATION]  Database updates complete");
                     } else {
-                        info!("[CUSTOMIZATION] Failed to create tokio runtime");
+                        info!("[CUSTOMIZATION]  Failed to create tokio runtime");
                     }
                 } else {
-                    debug!("[CUSTOMIZATION] No player_repositories available - running in YAML mode?");
+                    debug!("[CUSTOMIZATION]  No player_repositories available - running in YAML mode?");
                 }
 
                 let (_, instance_guid, chunk) = character_write_handle.index1();

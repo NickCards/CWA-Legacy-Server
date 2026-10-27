@@ -49,12 +49,12 @@ pub fn handle_ui_button_click(sender: u32, packet: &UiButtonClickPacket) -> Opti
 
     for interaction in &packet.interactions {
         debug!(
-            "UI BUTTON CLICK: button_id=0x{:08x}, name={}",
+            " UI BUTTON CLICK: button_id=0x{:08x}, name={}",
             interaction.button_id, interaction.button_name
         );
 
         if interaction.button_name.contains("showSocial") {
-            debug!("   SOCIAL WINDOW OPENING via UiButtonClick!");
+            debug!("    SOCIAL WINDOW OPENING via UiButtonClick!");
 
             let player_name = "BLASTER NICESHOT";
 
@@ -69,7 +69,7 @@ pub fn handle_ui_button_click(sender: u32, packet: &UiButtonClickPacket) -> Opti
         if interaction.button_name.contains("Profile")
             || interaction.button_name.contains("profile")
         {
-            debug!("   Profile-related button clicked");
+            debug!("    Profile-related button clicked");
 
             return Some(
                 crate::game_server::packets::social_window::handle_social_profile_button(
@@ -79,11 +79,11 @@ pub fn handle_ui_button_click(sender: u32, packet: &UiButtonClickPacket) -> Opti
         }
 
         if interaction.button_name.contains("exitClient") {
-            debug!("   Exit button clicked");
+            debug!("    Exit button clicked");
         }
 
         if interaction.button_name.contains("toggleCommunicator") {
-            debug!("   Communicator toggled");
+            debug!("    Communicator toggled");
         }
     }
 

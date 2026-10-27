@@ -2,6 +2,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::persistence::{ApiClient, PersistenceError};
 
+#[derive(Deserialize)]
+pub struct WorldRewardReceipt {
+    pub credits: i32,
+    pub awarded_credits: i32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlayerData {
     pub guid: u64,
@@ -39,6 +45,11 @@ pub struct PlayerRepository {
 }
 
 impl PlayerRepository {
+    pub async fn claim_world_reward(&self, player_guid: u64, claim_id: uuid::Uuid, credits: u32)
+        -> Result<WorldRewardReceipt, PersistenceError> {
+        self.api.post_recv(&format!("/v1/players/{player_guid}/world-rewards"),
+            &serde_json::json!({"claim_id":claim_id,"credits":credits})).await
+    }
     pub fn new(api: ApiClient) -> Self {
         Self { api }
     }

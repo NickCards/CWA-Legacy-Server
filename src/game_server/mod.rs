@@ -126,6 +126,41 @@ pub mod middleware;
 pub mod packets;
 pub mod profile_config;
 
+fn verified_login_guid(
+    lookup: Option<Result<Option<u64>, crate::persistence::PersistenceError>>,
+) -> Result<u32, ProcessPacketError> {
+    match lookup {
+        Some(Ok(Some(guid))) if guid > 0 => shorten_player_guid(guid),
+        Some(Ok(_)) => Err(ProcessPacketError::new(
+            ProcessPacketErrorType::ConstraintViolated,
+            "No active session found for login ticket".to_string(),
+        )),
+        _ => Err(ProcessPacketError::new(
+            ProcessPacketErrorType::ConstraintViolated,
+            "Session verification is unavailable".to_string(),
+        )),
+    }
+}
+
+#[cfg(test)]
+mod session_security_tests {
+    use super::verified_login_guid;
+
+    #[test]
+    fn missing_unavailable_and_invalid_sessions_never_authorize_login() {
+        assert!(verified_login_guid(None).is_err());
+        assert!(verified_login_guid(Some(Err(crate::persistence::PersistenceError::api("offline")))).is_err());
+        assert!(verified_login_guid(Some(Ok(None))).is_err());
+        assert!(verified_login_guid(Some(Ok(Some(0)))).is_err());
+        assert!(verified_login_guid(Some(Ok(Some(u64::MAX)))).is_err());
+    }
+
+    #[test]
+    fn only_the_server_verified_player_identity_is_returned() {
+        assert_eq!(verified_login_guid(Some(Ok(Some(42)))).unwrap(), 42);
+    }
+}
+
 pub fn wrap_in_tunneled_client(raw_packet: &[u8]) -> Vec<u8> {
     use packet_serialize::SerializePacket;
     let mut buffer = Vec::new();
@@ -144,7 +179,7 @@ pub fn wrap_in_tunneled_client(raw_packet: &[u8]) -> Vec<u8> {
     {
         let hex_full: Vec<String> = buffer.iter().map(|b| format!("{:02x}", b)).collect();
         crate::debug!(
-            "   TunneledClient wrap ({} bytes total, inner {} bytes, inner opcode 0x{:02x}): [{}]",
+            "    TunneledClient wrap ({} bytes total, inner {} bytes, inner opcode 0x{:02x}): [{}]",
             buffer.len(),
             raw_packet.len(),
             raw_packet[0],
@@ -169,7 +204,7 @@ pub fn wrap_in_tunneled_world(raw_packet: &[u8]) -> Vec<u8> {
     {
         let hex_full: Vec<String> = buffer.iter().map(|b| format!("{:02x}", b)).collect();
         crate::debug!(
-            "   TunneledWorld wrap ({} bytes total, inner {} bytes, inner opcode 0x{:02x}): [{}]",
+            "    TunneledWorld wrap ({} bytes total, inner {} bytes, inner opcode 0x{:02x}): [{}]",
             buffer.len(),
             raw_packet.len(),
             raw_packet[0],
@@ -196,6 +231,7 @@ pub enum ProcessPacketErrorType {
     DatabaseError,
 }
 
+#[cfg_attr(test, derive(Debug))]
 pub struct ProcessPacketError {
     backtrace: Backtrace,
     err_type: ProcessPacketErrorType,
@@ -522,7 +558,7 @@ impl GameServer {
 
     pub async fn new_with_api(config_dir: &Path) -> Result<Self, ConfigError> {
         let characters = GuidTable::new();
-        let (templates, zones, points_of_interest) = load_zones(config_dir)?;
+        let (mut templates, zones, points_of_interest) = load_zones(config_dir)?;
 
         let persistence_config = crate::persistence::PersistenceConfig::load(config_dir)?;
         let api_client = crate::persistence::ApiClient::new(&persistence_config)?;
@@ -557,7 +593,7 @@ impl GameServer {
             .await
             .map_err(|e| ConfigError::Database(e.to_string()))?;
 
-        let player_repositories = PlayerRepositories::new(api_client);
+        let player_repositories = PlayerRepositories::new(api_client.clone());
 
         debug!("Loading server data from database...");
         let item_definitions = item_repo
@@ -710,7 +746,7 @@ impl GameServer {
             );
         } else {
             info!("Warning: Default player 'BLASTER NICESHOT' not found in database");
-            info!("Please run the populate_default_player.sql script to create the default player");
+            info!("The default player is unavailable; check the persistence service");
         }
 
         let marketplace_listings = marketplace_repo
@@ -791,6 +827,86 @@ impl GameServer {
             }
         }
 
+        {
+            let npcs_repo = crate::database::repositories::NpcsRepository::new(api_client.clone());
+            let npc_template_rows = npcs_repo
+                .fetch_templates()
+                .await
+                .map_err(|e| ConfigError::Database(format!("NpcTemplates fetch failed: {}", e)))?;
+            let npc_spawn_rows = npcs_repo.fetch_spawn_points().await.map_err(|e| {
+                ConfigError::Database(format!("NpcSpawnPoints fetch failed: {}", e))
+            })?;
+            info!(
+                "[NPC] Loaded {} NPC templates, {} spawn points from database",
+                npc_template_rows.len(),
+                npc_spawn_rows.len()
+            );
+
+            let npc_templates_by_guid: BTreeMap<u32, _> = npc_template_rows
+                .into_iter()
+                .map(|row| (row.guid, row))
+                .collect();
+
+            for (index, spawn_row) in npc_spawn_rows.iter().enumerate() {
+                let Some(template_row) = npc_templates_by_guid.get(&spawn_row.npc_template_guid)
+                else {
+                    info!(
+                        "[NPC] Spawn point {} references unknown NPC template {}, skipping",
+                        spawn_row.id, spawn_row.npc_template_guid
+                    );
+                    continue;
+                };
+                let zone_template_guid_u8 = spawn_row.zone_template_guid as u8;
+                let Some(zone_template) = templates.get_mut(&zone_template_guid_u8) else {
+                    info!(
+                        "[NPC] Spawn point {} references unknown zone template {}, skipping",
+                        spawn_row.id, spawn_row.zone_template_guid
+                    );
+                    continue;
+                };
+                zone_template.push_character_template(
+                    handlers::hostile_npc::build_hostile_npc_template(
+                        index as u16,
+                        template_row,
+                        spawn_row,
+                    ),
+                );
+                info!(
+                    "[NPC] Placed '{}' (template {}, hp {}) in zone {} at ({:.1}, {:.1}, {:.1})",
+                    template_row.display_name,
+                    template_row.guid,
+                    template_row.max_health,
+                    spawn_row.zone_template_guid,
+                    spawn_row.pos_x,
+                    spawn_row.pos_y,
+                    spawn_row.pos_z
+                );
+            }
+        }
+
+        {
+            let repo = crate::database::repositories::NpcsRepository::new(api_client.clone());
+            let rows = repo.fetch_ambient_spawn_points().await
+                .map_err(|e| ConfigError::Database(format!("Ambient NPC fetch failed: {e}")))?;
+            let ambient = handlers::ambient_npc::build_templates(&rows)
+                .map_err(|e| ConfigError::Database(format!("Ambient NPC catalog invalid: {e}")))?;
+            for row in &rows {
+                if !templates.contains_key(&(row.zone_template_guid as u8)) {
+                    return Err(ConfigError::Database(format!("Ambient placement {} references unknown zone {}",row.id,row.zone_template_guid)));
+                }
+            }
+            for (row, npc) in rows.iter().zip(ambient) {
+                let zone = templates.get_mut(&(row.zone_template_guid as u8)).expect("Validated ambient zone");
+                if let Some(index) = row.replaces_legacy_index {
+                    if !zone.replace_legacy_ambient(index) {
+                        return Err(ConfigError::Database(format!("Ambient placement {} cannot replace legacy index {}",row.id,index)));
+                    }
+                }
+                zone.push_character_template(npc);
+            }
+            info!("[AMBIENT] Loaded {} non-combat placements from SQL", rows.len());
+        }
+
         let costs = if marketplace_listings.is_empty() {
             info!(
                 "[STORE] the marketplace catalog is empty - falling back to legacy cost map (item catalog cost + API sale groups)"
@@ -799,7 +915,7 @@ impl GameServer {
         } else {
             let mut costs = build_costs_from_marketplace(&marketplace_listings);
             info!(
-                "[STORE] Built costs map from {} Marketplace listings ({} unique item_guids)",
+                "[STORE]  Built costs map from {} Marketplace listings ({} unique item_guids)",
                 marketplace_listings.len(),
                 costs.len(),
             );
@@ -822,7 +938,7 @@ impl GameServer {
                 }
             }
             info!(
-                "[STORE] Restored {} customization item prices from legacy catalog (the item's catalog cost)",
+                "[STORE]  Restored {} customization item prices from legacy catalog (the item's catalog cost)",
                 restored_customization_prices,
             );
 
@@ -969,8 +1085,9 @@ impl GameServer {
                 _ => Err(ProcessPacketError::new(
                     ProcessPacketErrorType::ConstraintViolated,
                     format!(
-                        "Client tried to log in without a login request, data: {:x?}",
-                        data
+                        "Client tried to log in without a login request (opcode {}, {} bytes)",
+                        raw_op_code,
+                        data.len()
                     ),
                 )),
             },
@@ -986,8 +1103,14 @@ impl GameServer {
         client_guid: u32,
         ticket: &str,
     ) -> Result<u32, ProcessPacketError> {
+        if ticket.is_empty() || ticket.len() > 256 {
+            return Err(ProcessPacketError::new(
+                ProcessPacketErrorType::ConstraintViolated,
+                "Invalid login ticket".to_string(),
+            ));
+        }
         let Some(player_repos) = self.player_repositories() else {
-            return Ok(client_guid);
+            return verified_login_guid(None);
         };
 
         let lookup = Ok::<&'static tokio::runtime::Runtime, std::io::Error>(&*crate::DB_RUNTIME)
@@ -999,46 +1122,11 @@ impl GameServer {
             })?
             .block_on(player_repos.session.lookup_player_by_ticket(ticket));
 
-        match lookup {
-            Ok(Some(player_guid)) => {
-                let resolved = shorten_player_guid(player_guid)?;
-                if resolved != client_guid {
-                    debug!(
-                        "Session ticket resolved to player GUID {} (client supplied {}); using session GUID",
-                        resolved, client_guid
-                    );
-                }
-                Ok(resolved)
-            }
-            Ok(None) => {
-                if cfg!(debug_assertions) {
-                    info!(
-                        "No active session for ticket in the player's session store; falling back to client GUID {} (debug build)",
-                        client_guid
-                    );
-                    Ok(client_guid)
-                } else {
-                    Err(ProcessPacketError::new(
-                        ProcessPacketErrorType::ConstraintViolated,
-                        "No active session found for login ticket".to_string(),
-                    ))
-                }
-            }
-            Err(e) => {
-                if cfg!(debug_assertions) {
-                    info!(
-                        "Session lookup failed ({}); falling back to client GUID {} (debug build)",
-                        e, client_guid
-                    );
-                    Ok(client_guid)
-                } else {
-                    Err(ProcessPacketError::new(
-                        ProcessPacketErrorType::ConstraintViolated,
-                        format!("Session lookup failed: {}", e),
-                    ))
-                }
-            }
+        let resolved = verified_login_guid(Some(lookup))?;
+        if resolved != client_guid {
+            debug!("Session identity differs from the supplied player identity; using the verified identity");
         }
+        Ok(resolved)
     }
 
     pub fn log_in(
@@ -1152,6 +1240,10 @@ impl GameServer {
         tick_matchmaking_groups(self)
     }
 
+    pub fn tick_hostile_npcs(&self, now: Instant) -> Vec<Broadcast> {
+        handlers::hostile_npc::tick_hostile_npcs(self, now)
+    }
+
     pub fn enqueue_tickable_minigames(
         &self,
         minigames_enqueue: Sender<MinigameMatchmakingGroup>,
@@ -1181,7 +1273,7 @@ impl GameServer {
             Ok(code) => code,
             Err(e) => {
                 info!(
-                    "Failed to read opcode from packet: {:?}, data: {:x?}",
+                    " Failed to read opcode from packet: {:?}, data: {:x?}",
                     e, packet_preview
                 );
                 return Err(e.into());
@@ -1198,14 +1290,14 @@ impl GameServer {
             | Ok(OpCode::ClientMetrics)
             | Ok(OpCode::ClientLog) => {}
             Ok(known) => info!(
-                "[PKT] op={:?} (0x{:02x}) {} bytes: {:02x?}",
+                " [PKT] op={:?} (0x{:02x}) {} bytes: {:02x?}",
                 known,
                 raw_op_code,
                 data.len(),
                 packet_preview
             ),
             Err(_) => info!(
-                "[PKT] UNKNOWN op=0x{:02x} ({}) {} bytes: {:02x?}",
+                " [PKT] UNKNOWN op=0x{:02x} ({}) {} bytes: {:02x?}",
                 raw_op_code,
                 raw_op_code,
                 data.len(),
@@ -1226,7 +1318,7 @@ impl GameServer {
                     broadcasts.append(&mut self.process_packet(sender, packet.inner)?);
                 }
                 OpCode::ClientIsDoneLoading => {
-                    debug!("ClientIsDoneLoading received from player {}", sender);
+                    debug!(" ClientIsDoneLoading received from player {}", sender);
 
                     if let Some(player_repos) = self.player_repositories() {
                         if let Ok(rt) = Ok::<&'static tokio::runtime::Runtime, std::io::Error>(
@@ -1237,7 +1329,7 @@ impl GameServer {
                             match rt.block_on(player_repos.friends.get_friends(player_guid_val)) {
                                 Ok(friends) => {
                                     if !friends.is_empty() {
-                                        debug!("Sending {} friends via AddAcquaintancePacket after ClientIsDoneLoading", friends.len());
+                                        debug!(" Sending {} friends via AddAcquaintancePacket after ClientIsDoneLoading", friends.len());
 
                                         let friend_entries: Vec<
                                             packets::social_system::FriendEntry,
@@ -1283,18 +1375,18 @@ impl GameServer {
                                                 .push(Broadcast::Single(sender, vec![wrapped]));
                                         }
 
-                                        debug!("Sent {} friends list packets after ClientIsDoneLoading (wrapped in TunneledClient)", packet_count);
+                                        debug!("  Sent {} friends list packets after ClientIsDoneLoading (wrapped in TunneledClient)", packet_count);
                                     } else {
-                                        debug!("No friends found for player {} after ClientIsDoneLoading", sender);
+                                        debug!(" No friends found for player {} after ClientIsDoneLoading", sender);
                                     }
                                 }
                                 Err(e) => {
-                                    info!("Failed to load friends after ClientIsDoneLoading: {:?}", e);
+                                    info!("  Failed to load friends after ClientIsDoneLoading: {:?}", e);
                                 }
                             }
                         }
                     } else {
-                        debug!("No player database available, skipping friends list for ClientIsDoneLoading");
+                        debug!(" No player database available, skipping friends list for ClientIsDoneLoading");
                     }
 
                     {
@@ -1323,7 +1415,7 @@ impl GameServer {
                             })],
                         ));
                         info!(
-                            "[BATTLE-CLASS] Sent post-load NameplateImageId for active class {}",
+                            "[BATTLE-CLASS]  Sent post-load NameplateImageId for active class {}",
                             active
                         );
                     }
@@ -1392,6 +1484,10 @@ impl GameServer {
                                         };
                                         sender_only_packets
                                             .push(GamePacket::serialize(&minigame_definitions));
+                                        match handlers::daily::load_status(sender, self) {
+                                            Ok(status) => sender_only_packets.extend(handlers::daily::daily_packets(&status)),
+                                            Err(e) => info!("[DAILY] Eligibility unavailable for player {}: {}", sender, e),
+                                        }
                                     }
 
                                     player.ready = true;
@@ -1439,7 +1535,7 @@ impl GameServer {
                                         });
 
                                     debug!(
-                                        "[MINIGAME-SCORE] ClientIsReady: re-sending {} \
+                                        "[MINIGAME-SCORE]  ClientIsReady: re-sending {} \
                                          SocialPacketHighScoreUpdate(s) for player_guid={} \
                                          AFTER MinigameDefinitions",
                                         rows.len(),
@@ -1461,7 +1557,7 @@ impl GameServer {
                                         let raw = packet.serialize_raw();
                                         let wrapped = wrap_in_tunneled_client(&raw);
                                         debug!(
-                                            "[MINIGAME-SCORE] (post-MinigameDefinitions) \
+                                            "[MINIGAME-SCORE]  (post-MinigameDefinitions) \
                                              SocialPacketHighScoreUpdate stage_guid={} score={} \
                                              times_played={} rank={} ({} raw, {} wrapped)",
                                             row.minigame_id,
@@ -1477,7 +1573,7 @@ impl GameServer {
                                 Ok(_) => {}
                                 Err(e) => {
                                     info!(
-                                        "[MINIGAME-SCORE] ClientIsReady DB error loading \
+                                        "[MINIGAME-SCORE]  ClientIsReady DB error loading \
                                          player scores for re-send: {}",
                                         e
                                     );
@@ -1508,7 +1604,7 @@ impl GameServer {
                     };
                     sender_only_packets.push(GamePacket::serialize(&client_profile_data));
                     info!(
-                        "[BATTLE-CLASS] Sent ReferenceData type 3 (ClientProfileData) with {} profiles",
+                        "[BATTLE-CLASS]  Sent ReferenceData type 3 (ClientProfileData) with {} profiles",
                         client_profile_data_packet.definitions.len()
                     );
 
@@ -1550,7 +1646,7 @@ impl GameServer {
                         };
                         sender_only_packets.push(GamePacket::serialize(&wrapped));
                         info!(
-                            "[BATTLE-CLASS] Sent ProfilesStatus unlocking classes {:?}",
+                            "[BATTLE-CLASS]  Sent ProfilesStatus unlocking classes {:?}",
                             owned
                         );
                     }
@@ -1579,7 +1675,7 @@ impl GameServer {
                         };
                         sender_only_packets.push(GamePacket::serialize(&nameplate));
                         info!(
-                            "[BATTLE-CLASS] Sent login NameplateImageId for active class {}",
+                            "[BATTLE-CLASS]  Sent login NameplateImageId for active class {}",
                             active
                         );
                     }
@@ -1624,9 +1720,9 @@ impl GameServer {
                         }));
                     }
                     debug!(
-                        "[STORE] ClientIsReady proactive push: EnableMarketplace + \
+                        "[STORE]  ClientIsReady proactive push: EnableMarketplace + \
                          StoreCategories({}) + StoreCategoryGroups({}) + StoreItemGroups({}) + \
-                         Billboards({}) → sender {}",
+                         Billboards({}) -> sender {}",
                         self.marketplace_store_categories().len(),
                         self.marketplace_store_category_groups().len(),
                         self.marketplace_item_groups_db().len(),
@@ -1706,11 +1802,25 @@ impl GameServer {
                                         };
                                         sender_only_character_packets.push(GamePacket::serialize(&stats));
 
+                                        let (player_hp, player_max_hp) = characters_write
+                                            .get(&player_guid(sender))
+                                            .and_then(|character| {
+                                                match &character.stats.character_type {
+                                                    CharacterType::Player(player) => {
+                                                        Some((player.hp, player.max_hp))
+                                                    }
+                                                    _ => None,
+                                                }
+                                            })
+                                            .unwrap_or((
+                                                handlers::character::Player::DEFAULT_MAX_HP,
+                                                handlers::character::Player::DEFAULT_MAX_HP,
+                                            ));
                                         let health = TunneledPacket {
                                             unknown1: true,
                                             inner: Health {
-                                                current: 25000,
-                                                max: 25000,
+                                                current: player_hp.max(0) as u32,
+                                                max: player_max_hp.max(0) as u32,
                                             },
                                         };
                                         sender_only_character_packets.push(GamePacket::serialize(&health));
@@ -2096,6 +2206,20 @@ impl GameServer {
                 OpCode::Chat => {
                     broadcasts.append(&mut process_chat_packet(&mut cursor, sender, self)?);
                 }
+                OpCode::Combat => {
+                    broadcasts.append(&mut handlers::combat::process_combat_packet(
+                        &mut cursor,
+                        sender,
+                        self,
+                    )?);
+                }
+                OpCode::Ability => {
+                    broadcasts.append(&mut handlers::combat::process_ability_packet(
+                        &mut cursor,
+                        sender,
+                        self,
+                    )?);
+                }
                 OpCode::Inventory => {
                     broadcasts.append(&mut process_inventory_packet(self, &mut cursor, sender)?);
                 }
@@ -2346,10 +2470,9 @@ impl GameServer {
                                 }
                             }
 
-                            debug!("═══════════════════════════════════════════════════════");
                         }
                         None => {
-                            info!("Target player '{}' not found online", target_name);
+                            info!("  Target player '{}' not found online", target_name);
 
                             let error_response = packets::friend_request::FriendRequestResponse {
                                 sub_opcode: 0x0b,
@@ -2366,7 +2489,6 @@ impl GameServer {
                                 vec![wrap_in_tunneled_client(&response_buffer)],
                             ));
 
-                            debug!("═══════════════════════════════════════════════════════");
                         }
                     }
                 }
@@ -2390,7 +2512,7 @@ impl GameServer {
                     }
 
                     if is_social_open {
-                        debug!("SOCIAL WINDOW OPENING - Loading friends from database");
+                        debug!(" SOCIAL WINDOW OPENING - Loading friends from database");
 
                         let player_name =
                             self.lock_enforcer()
@@ -2436,7 +2558,7 @@ impl GameServer {
                                     rt.block_on(player_repos.friends.get_friends(player_guid_val))
                                 {
                                     debug!(
-                                        "Loaded {} friends for social window",
+                                        " Loaded {} friends for social window",
                                         db_friends.len()
                                     );
 
@@ -2513,7 +2635,7 @@ impl GameServer {
                         .any(|r| r.player_guid == sender && !r.can_add)
                     {
                         debug!(
-                            "PHASE 4: Player searched for self - establishing profile context"
+                            " PHASE 4: Player searched for self - establishing profile context"
                         );
 
                         let context = packets::social_window::SocialProfileContextPacket {
@@ -2528,8 +2650,8 @@ impl GameServer {
                     }
                 }
                 OpCode::LobbyGameDefinition => {
-                    debug!("LobbyGameDefinition packet received!");
-                    debug!("   Full hex: {:02X?}", &data);
+                    debug!(" LobbyGameDefinition packet received!");
+                    debug!("    Full hex: {:02X?}", &data);
 
                     if data.len() >= 6 {
                         let sub_cmd = u16::from_le_bytes([data[2], data[3]]);
@@ -2538,8 +2660,8 @@ impl GameServer {
                     }
                 }
                 OpCode::UiInteractions => {
-                    debug!("UiInteractions packet received!");
-                    debug!("   Hex: {:02X?}", &packet_preview);
+                    debug!(" UiInteractions packet received!");
+                    debug!("    Hex: {:02X?}", &packet_preview);
 
                     if data.len() > 10 {
                         let sub_type = data[2];
@@ -2562,7 +2684,7 @@ impl GameServer {
                                     )
                                     .to_string();
 
-                                    debug!("   Widget: {}, Action: {}", name1, name2);
+                                    debug!("    Widget: {}, Action: {}", name1, name2);
 
                                     let action_lc = name2.to_ascii_lowercase();
                                     let widget_lc = name1.to_ascii_lowercase();
@@ -2571,7 +2693,7 @@ impl GameServer {
                                             || widget_lc.contains("itemgroup"))
                                     {
                                         info!(
-                                            "Set Buy-Now click detected (Widget={}, Action={}) — routing to set-buy",
+                                            " Set Buy-Now click detected (Widget={}, Action={}) - routing to set-buy",
                                             name1, name2
                                         );
                                         broadcasts.append(
@@ -2586,7 +2708,7 @@ impl GameServer {
                                         || name1.contains("Buddylist")
                                         || name1.contains("Social")
                                     {
-                                        debug!("SOCIAL/BUDDY INTERACTION DETECTED - Loading friends from database");
+                                        debug!(" SOCIAL/BUDDY INTERACTION DETECTED - Loading friends from database");
 
                                         let player_name = self.lock_enforcer().write_characters(
                                             |characters_table, _| {
@@ -2618,7 +2740,7 @@ impl GameServer {
                                                         .friends
                                                         .get_friends(player_guid_val),
                                                 ) {
-                                                    debug!("Loaded {} friends for social interaction", db_friends.len());
+                                                    debug!(" Loaded {} friends for social interaction", db_friends.len());
 
                                                     let friend_entries: Vec<packets::social_system::FriendEntry> = db_friends.iter().map(|f| {
                                                         let (online_status, location, world_id): (u8, String, u32) =
@@ -2655,7 +2777,7 @@ impl GameServer {
                                                             .push(wrap_in_tunneled_client(&pkt));
                                                     }
 
-                                                    debug!("Sent {} friends list packets (TunneledClient)", response_packets.len());
+                                                    debug!(" Sent {} friends list packets (TunneledClient)", response_packets.len());
                                                 }
                                             }
                                         }
@@ -2682,7 +2804,7 @@ impl GameServer {
             Err(_) => {
                 let _session_time = std::time::Instant::now();
 
-                debug!("UNKNOWN PACKET ANALYSIS:");
+                debug!(" UNKNOWN PACKET ANALYSIS:");
                 debug!("   - OpCode: 0x{:02x} ({})", raw_op_code, raw_op_code);
                 debug!("   - Size: {} bytes", data.len());
                 debug!("   - Sender: {}", sender);
@@ -2691,13 +2813,13 @@ impl GameServer {
                 if data.len() >= 4 {
                     let possible_guid = u32::from_le_bytes([data[2], data[3], data[4], data[5]]);
                     if possible_guid == sender {
-                        debug!("    POTENTIAL PROFILE PACKET - contains sender GUID!");
+                        debug!("     POTENTIAL PROFILE PACKET - contains sender GUID!");
                     }
                 }
 
                 match raw_op_code {
                     88 => {
-                        debug!("   OpCode 88 (0x58) - First unknown after login");
+                        debug!("    OpCode 88 (0x58) - First unknown after login");
                         debug!("   - Hypothesis: Profile state establishment");
 
                         if data.len() >= 8 {
@@ -2710,7 +2832,7 @@ impl GameServer {
                         return Ok(Vec::new());
                     }
                     168 => {
-                        debug!("   OpCode 168 (0xa8) - Second unknown after login");
+                        debug!("    OpCode 168 (0xa8) - Second unknown after login");
                         debug!("   - Hypothesis: UI state initialization");
 
                         if data.len() >= 6 {
@@ -2721,7 +2843,7 @@ impl GameServer {
                         return Ok(Vec::new());
                     }
                     140 => {
-                        debug!("   OpCode 140 (0x8c) - UI button click");
+                        debug!("    OpCode 140 (0x8c) - UI button click");
                         debug!("   - Hypothesis: Related to profile window interactions");
 
                         if data.len() >= 10 {

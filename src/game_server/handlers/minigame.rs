@@ -21,9 +21,12 @@ use crate::{
         handlers::character::MinigameStatus,
         packets::{
             chat::{ActionBarTextColor, SendStringId},
-            client_update::{EquipItem, UnequipItem, UpdateCredits, UpdateProfileExperience},
+            client_update::{
+                AddItems, AddItemsData, EquipItem, UnequipItem, UpdateCredits,
+                UpdateProfileExperience,
+            },
             command::StartFlashGame,
-            item::{Attachment, EquipmentSlot},
+            item::{Attachment, EquipmentSlot, Item, MarketData},
             minigame::{
                 ActiveMinigameCreationResult, ActiveMinigameEndScore, CreateActiveMinigame,
                 CreateMinigameStageGroupInstance, EndActiveMinigame, FlashPayload,
@@ -56,7 +59,7 @@ use super::{
         CharacterLockRequest, CharacterTableReadHandle, CharacterTableWriteHandle,
         MinigameDataLockRequest, MinigameDataTableWriteHandle, ZoneTableWriteHandle,
     },
-    login::level_and_progress_for_total_xp,
+    login::{level_and_progress_for_total_xp, rank_rewards_crossed},
     saber_strike::process_saber_strike_packet,
     unique_guid::{player_guid, shorten_player_guid},
 };
@@ -313,6 +316,7 @@ pub enum MinigameType {
     },
 
     CombatZone,
+    CardAssault,
 }
 
 #[non_exhaustive]
@@ -323,14 +327,8 @@ pub enum MinigameTypeData {
     SaberStrike {
         obfuscated_score: i32,
     },
-    DailySpin {
-        game: Box<super::daily::DailySpinGame>,
-    },
-    DailyHolocron {
-        game: Box<super::daily::DailyHolocronGame>,
-    },
-    DailyTrivia {
-        game: Box<super::daily::DailyTriviaGame>,
+    Daily {
+        game: Box<super::daily::DailyGame>,
     },
 }
 
@@ -342,36 +340,10 @@ impl MinigameTypeData {
     ) -> Self {
         match value {
             MinigameType::Flash { game_type, .. } => match game_type {
-                FlashMinigameType::DailySpin { buckets } => MinigameTypeData::DailySpin {
-                    game: Box::new(super::daily::DailySpinGame::new(
-                        player,
-                        buckets.clone(),
-                        group,
-                    )),
-                },
-                FlashMinigameType::DailyHolocron => MinigameTypeData::DailyHolocron {
-                    game: Box::new(super::daily::DailyHolocronGame::new(player, group)),
-                },
-                FlashMinigameType::DailyTrivia {
-                    questions_per_game,
-                    score_per_question,
-                    bonus_timer_start_delay_seconds,
-                    bonus_seconds_per_question,
-                    score_per_bonus_second_remaining,
-                    consecutive_days_for_daily_double,
-                    question_bank,
-                } => MinigameTypeData::DailyTrivia {
-                    game: Box::new(super::daily::DailyTriviaGame::new(
-                        player,
-                        group,
-                        *questions_per_game,
-                        *score_per_question,
-                        *bonus_timer_start_delay_seconds,
-                        *bonus_seconds_per_question,
-                        *score_per_bonus_second_remaining,
-                        *consecutive_days_for_daily_double,
-                        question_bank.clone(),
-                    )),
+                FlashMinigameType::DailySpin { .. }
+                | FlashMinigameType::DailyHolocron
+                | FlashMinigameType::DailyTrivia { .. } => MinigameTypeData::Daily {
+                    game: Box::new(super::daily::DailyGame::new(game_type.clone(), group)),
                 },
                 _ => MinigameTypeData::default(),
             },
@@ -379,7 +351,7 @@ impl MinigameTypeData {
                 obfuscated_score: 0,
             },
             MinigameType::SaberDuel { .. } => MinigameTypeData::default(),
-            MinigameType::CombatZone => MinigameTypeData::default(),
+            MinigameType::CombatZone | MinigameType::CardAssault => MinigameTypeData::default(),
         }
     }
 }
@@ -392,7 +364,7 @@ impl From<&MinigameType> for MinigameTypeData {
                 obfuscated_score: 0,
             },
             MinigameType::SaberDuel { .. } => MinigameTypeData::default(),
-            MinigameType::CombatZone => MinigameTypeData::default(),
+            MinigameType::CombatZone | MinigameType::CardAssault => MinigameTypeData::default(),
         }
     }
 }
@@ -541,7 +513,7 @@ impl SharedMinigameTypeData {
                 )),
             },
 
-            MinigameType::CombatZone => SharedMinigameTypeData::default(),
+            MinigameType::CombatZone | MinigameType::CardAssault => SharedMinigameTypeData::default(),
         }
     }
 
@@ -717,9 +689,12 @@ impl MinigameChallengeConfig {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MinigameCampaignStageConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
     #[serde(default)]
     pub comment: IgnoredAny,
     pub guid: i32,
+    pub active_month_utc: Option<u32>,
     pub name_id: u32,
     pub description_id: u32,
     pub stage_icon_id: u32,
@@ -761,6 +736,10 @@ impl MinigameCampaignStageConfig {
     }
 
     pub fn unlocked(&self, player: &Player, previous_completed: bool) -> bool {
+        if !self.enabled { return false; }
+        if !super::character::active_in_month(self.active_month_utc, chrono::Utc::now()) {
+            return false;
+        }
         if let Some(force) = player.minigame_stats.unlock_override(self.guid) {
             return force;
         }
@@ -847,6 +826,8 @@ fn default_score_to_battle_class_xp_expression() -> String {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MinigameStageGroupConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
     #[serde(default)]
     pub comment: IgnoredAny,
     pub guid: i32,
@@ -879,6 +860,7 @@ impl MinigameStageGroupConfig {
     }
 
     pub fn unlocked(&self, player: &Player, previous_completed: bool) -> bool {
+        if !self.enabled { return false; }
         if let Some(force) = player.minigame_stats.unlock_override(self.guid) {
             return force;
         }
@@ -1480,12 +1462,16 @@ pub fn load_all_minigames(config_dir: &Path) -> Result<AllMinigameConfigs, Confi
 
     let mut file = File::open(&minigames_path)?;
 
-    let configs: Vec<MinigamePortalCategoryConfig> = {
+    let mut configs: Vec<MinigamePortalCategoryConfig> = {
         let mut contents = String::new();
         file.read_to_string(&mut contents)?;
 
         match serde_yaml::from_str::<MinigamesYamlRoot>(&contents) {
             Ok(root) => {
+                if root.daily_reset_utc_offset_seconds != -28_800 {
+                    return Err(ConfigError::ConstraintViolated(
+                        "Daily Games API and game must both use fixed UTC-08:00".into()));
+                }
                 debug!(
                     "Successfully parsed minigames.yaml in new format (with {} categories)",
                     root.categories.len()
@@ -1503,6 +1489,9 @@ pub fn load_all_minigames(config_dir: &Path) -> Result<AllMinigameConfigs, Confi
         }
     };
 
+    if std::env::var("CWA_CARD_ASSAULT_ENABLED").as_deref() != Ok("1") {
+        for category in &mut configs { category.portal_entries.retain(|entry| entry.guid != 17); }
+    }
     let mut portal_category_guids = BTreeSet::new();
     let mut portal_entry_guids = BTreeSet::new();
     let mut stage_group_guids = BTreeSet::new();
@@ -1554,7 +1543,13 @@ pub fn load_all_minigames(config_dir: &Path) -> Result<AllMinigameConfigs, Confi
         }
     }
 
-    Ok(configs.into())
+    let configs: AllMinigameConfigs = configs.into();
+    for stage in configs.stage_configs() {
+        if let MinigameType::Flash { game_type, .. } = stage.stage_config.minigame_type() {
+            super::daily::validate(game_type).map_err(ConfigError::ConstraintViolated)?;
+        }
+    }
+    Ok(configs)
 }
 
 pub fn process_minigame_packet(
@@ -1565,6 +1560,13 @@ pub fn process_minigame_packet(
     let raw_op_code: u8 = cursor.read_u8()?;
     match MinigameOpCode::try_from(raw_op_code) {
         Ok(op_code) => match op_code {
+            MinigameOpCode::RequestTCGLaunchTicket => {
+                let _header=MinigameHeader::deserialize(cursor)?;
+                if cursor.position() as usize != cursor.get_ref().len() {
+                    return Err(ProcessPacketError::new(ProcessPacketErrorType::ConstraintViolated,"Trailing Card Assault launch bytes".into()));
+                }
+                handle_card_assault_ticket(sender,game_server)
+            }
             MinigameOpCode::RequestMinigameStageGroupInstance => {
                 let request = RequestMinigameStageGroupInstance::deserialize(cursor)?;
                 handle_request_stage_group_instance(request, sender, game_server)
@@ -1617,6 +1619,27 @@ pub fn process_minigame_packet(
             ))
         }
     }
+}
+
+fn handle_card_assault_ticket(sender:u32,game_server:&GameServer)->Result<Vec<Broadcast>,ProcessPacketError> {
+    let reject=|message:String|ProcessPacketError::new(ProcessPacketErrorType::ConstraintViolated,message);
+    let guid=player_guid(sender);
+    let stage=crate::card_assault::bridge::selected_stage(game_server,guid).map_err(|e|reject(e.to_string()))?;
+    let credentials=crate::card_assault::bridge::issue_ticket(game_server,guid,stage).map_err(|e|reject(e.to_string()))?;
+    info!("Card Assault external launch authorized for player {} stage {}",sender,stage);
+    Ok(vec![Broadcast::Single(sender,vec![
+
+        GamePacket::serialize(&TunneledPacket {unknown1:true,
+            inner:crate::game_server::packets::login::UpdateClientSessionData {
+                session_id:credentials.session_id,station_name:String::new(),
+                session_metadata:String::new(),realm:String::new(),
+            }}),
+        GamePacket::serialize(&TunneledPacket {unknown1:true,
+            inner:crate::game_server::packets::minigame::TradingCardStartGame {
+                header:MinigameHeader {stage_guid:stage,sub_op_code:-1,stage_group_guid:0},
+                launch_ticket:credentials.ticket,
+            }}),
+    ])])
 }
 
 fn handle_request_stage_group_instance(
@@ -1820,7 +1843,7 @@ fn handle_request_create_active_minigame(
                         players_in_group.shuffle(&mut thread_rng());
 
                         if minigame_data_table_write_handle.get(open_group).is_none() {
-                            debug!("Creating SharedMinigameData placeholder (waiting for all players)");
+                            debug!(" Creating SharedMinigameData placeholder (waiting for all players)");
                             minigame_data_table_write_handle.insert(SharedMinigameData {
                                 guid: open_group,
                                 readiness: MinigameReadiness::Matchmaking,
@@ -1889,7 +1912,7 @@ pub fn prepare_active_minigame_instance(
         .map(|template| template.default_spawn_pos);
 
     debug!(
-        "Updating SharedMinigameData with {} members: {:?}",
+        " Updating SharedMinigameData with {} members: {:?}",
         members.len(),
         members
     );
@@ -1924,10 +1947,10 @@ pub fn prepare_active_minigame_instance(
             let characters = minigame_data_read.characters(new_instance_guid, game_server)?;
             drop(minigame_data_read);
 
-            debug!("Spawning {} AI character(s) for minigame (is_ai_match will be false for multiplayer)", characters.len());
+            debug!(" Spawning {} AI character(s) for minigame (is_ai_match will be false for multiplayer)", characters.len());
             for character in characters {
                 debug!(
-                    "   AI Character GUID: {}, Position: ({}, {}, {}), Instance: {}",
+                    "    AI Character GUID: {}, Position: ({}, {}, {}), Instance: {}",
                     character.stats.guid(),
                     character.stats.pos.x,
                     character.stats.pos.y,
@@ -1942,7 +1965,7 @@ pub fn prepare_active_minigame_instance(
                     game_server.customizations(),
                 );
                 debug!(
-                    "   Generated {} add packets for AI character",
+                    "    Generated {} add packets for AI character",
                     add_packets.len()
                 );
                 ai_add_packets.extend(add_packets);
@@ -1951,7 +1974,7 @@ pub fn prepare_active_minigame_instance(
             }
         } else {
             debug!(
-                "No shared minigame data found for matchmaking group {:?}",
+                " No shared minigame data found for matchmaking group {:?}",
                 matchmaking_group
             );
         }
@@ -1995,7 +2018,7 @@ pub fn prepare_active_minigame_instance(
                 if let Some((hilt, shape, color)) = default_saber_guids {
                     if !player.has_saber_equipped(game_server) {
                         debug!(
-                            "Player {} doesn't have a saber - equipping defaults for minigame",
+                            " Player {} doesn't have a saber - equipping defaults for minigame",
                             member_guid
                         );
                         player.equip_default_sabers(hilt, shape, color);
@@ -2008,7 +2031,15 @@ pub fn prepare_active_minigame_instance(
                     return Err(ProcessPacketError::new(ProcessPacketErrorType::ConstraintViolated, format!("Player {} tried to create an active minigame, but their minigame status is not set", member_guid)));
                 };
 
-                minigame_status.type_data = stage_config.stage_config.minigame_type().into();
+                if super::daily::is_daily(stage_config.stage_config.minigame_type()) {
+                    let history = super::daily::load_status(*member_guid, game_server)?;
+                    if history.played(stage_guid, history.reset_day) {
+                        return Err(super::daily::error("This daily game has already been played today"));
+                    }
+                }
+                minigame_status.type_data = MinigameTypeData::from_minigame_type(
+                    stage_config.stage_config.minigame_type(), *member_guid, minigame_status.group,
+                );
             }
 
             if needs_wield_type_update {
@@ -2016,7 +2047,7 @@ pub fn prepare_active_minigame_instance(
                 let new_wield_type = WieldType::SingleSaber;
                 character_write_handle.stats.set_wield_type(new_wield_type);
                 debug!(
-                    "Updated player {} wield_type to {:?}",
+                    " Updated player {} wield_type to {:?}",
                     member_guid, new_wield_type
                 );
 
@@ -2119,7 +2150,7 @@ pub fn prepare_active_minigame_instance(
                         }));
                     }
 
-                    debug!("Sending {} equipment update packets to player {} to update their own view",
+                    debug!(" Sending {} equipment update packets to player {} to update their own view",
                           equip_packets.len(), member_guid);
                     teleport_broadcasts.push(Broadcast::Single(*member_guid, equip_packets));
                 }
@@ -2209,7 +2240,7 @@ pub fn prepare_active_minigame_instance(
 
             if !ai_add_packets.is_empty() {
                 debug!(
-                    "Sending {} AI add packets to {} players AFTER teleport",
+                    " Sending {} AI add packets to {} players AFTER teleport",
                     ai_add_packets.len(),
                     members.len()
                 );
@@ -2251,7 +2282,7 @@ pub fn prepare_active_minigame_instance(
                     broadcasts.append(&mut leave_broadcasts);
 
                     if !save_jobs.is_empty() {
-                        info!("[MINIGAME-SCORE] {} save jobs from prepare-error leave path are being dropped (write-lock context); SaberDuel score for these forfeits won't persist. Rare path.", save_jobs.len());
+                        info!("[MINIGAME-SCORE]  {} save jobs from prepare-error leave path are being dropped (write-lock context); SaberDuel score for these forfeits won't persist. Rare path.", save_jobs.len());
                     }
                 }
                 Err(err) => info!("Unable to remove players after trying to prepare the active minigame for group {:?}: {}", matchmaking_group, err),
@@ -2360,7 +2391,7 @@ fn handle_request_start_active_minigame(
                             }
                         },
 
-                        MinigameType::CombatZone => {},
+                        MinigameType::CombatZone | MinigameType::CardAssault => {},
                     }
 
                     packets.push(
@@ -2379,11 +2410,11 @@ fn handle_request_start_active_minigame(
                     if let MinigameReadiness::InitialPlayersLoading(players, accumulated_packets) = &mut shared_minigame_data.readiness {
 
                         accumulated_packets.push((sender, packets));
-                        debug!("Player {} finished loading ({} players remaining)", sender, players.len().saturating_sub(1));
+                        debug!(" Player {} finished loading ({} players remaining)", sender, players.len().saturating_sub(1));
 
                         if players.remove(&sender) && players.is_empty() {
 
-                            debug!("All players ready! Sending {} accumulated broadcasts to start the game", accumulated_packets.len());
+                            debug!(" All players ready! Sending {} accumulated broadcasts to start the game", accumulated_packets.len());
                             let all_broadcasts: Vec<Broadcast> = std::mem::take(accumulated_packets)
                                 .into_iter()
                                 .map(|(player_guid, player_packets)| Broadcast::Single(player_guid, player_packets))
@@ -2444,7 +2475,7 @@ fn process_saber_duel_packet(
     let data = cursor.get_ref();
     let remaining = &data[position as usize..];
     debug!(
-        "SaberDuel packet received from {} - {} bytes remaining: {:x?}",
+        " SaberDuel packet received from {} - {} bytes remaining: {:x?}",
         sender,
         remaining.len(),
         &remaining[..remaining.len().min(32)]
@@ -2452,7 +2483,7 @@ fn process_saber_duel_packet(
 
     let header = MinigameHeader::deserialize(cursor)?;
     debug!(
-        "SaberDuel header: stage_guid={}, sub_op_code={}, stage_group_guid={}",
+        " SaberDuel header: stage_guid={}, sub_op_code={}, stage_group_guid={}",
         header.stage_guid, header.sub_op_code, header.stage_group_guid
     );
 
@@ -2547,6 +2578,7 @@ pub fn handle_minigame_packet_write<T: Default>(
                 ));
             };
 
+            super::world_reward::settle(sender, player, game_server)?;
             let Some(minigame_status) = &mut player.minigame_status else {
                 return Err(ProcessPacketError::new(ProcessPacketErrorType::ConstraintViolated, format!("Tried to process packet for {}'s active minigame (stage {}), but they aren't in an active minigame", sender, header.stage_guid)));
             };
@@ -2663,7 +2695,7 @@ pub fn persist_minigame_score(sender: u32, job: &ScoreSaveJob, game_server: &Gam
 
     let Some(player_repos) = game_server.player_repositories() else {
         debug!(
-            "[MINIGAME-SCORE] no DB connection — skipping save (player={} stage={} score={})",
+            "[MINIGAME-SCORE] no DB connection - skipping save (player={} stage={} score={})",
             sender, job.stage_guid, job.score
         );
         return;
@@ -2708,7 +2740,7 @@ pub fn persist_minigame_score(sender: u32, job: &ScoreSaveJob, game_server: &Gam
         Ok(result) => {
             if result.is_new_high {
                 debug!(
-                    "[MINIGAME-SCORE] NEW HIGH for player={} ({}) stage={}: {} → {} (rank #{} server-wide, times_played={})",
+                    "[MINIGAME-SCORE]  NEW HIGH for player={} ({}) stage={}: {} -> {} (rank #{} server-wide, times_played={})",
                     sender,
                     player_name,
                     job.stage_guid,
@@ -2719,7 +2751,7 @@ pub fn persist_minigame_score(sender: u32, job: &ScoreSaveJob, game_server: &Gam
                 );
             } else if job.won {
                 debug!(
-                    "[MINIGAME-SCORE] win saved for player={} ({}) stage={} score={} (high stays at {} rank #{} times_played={})",
+                    "[MINIGAME-SCORE]  win saved for player={} ({}) stage={} score={} (high stays at {} rank #{} times_played={})",
                     sender,
                     player_name,
                     job.stage_guid,
@@ -2730,14 +2762,14 @@ pub fn persist_minigame_score(sender: u32, job: &ScoreSaveJob, game_server: &Gam
                 );
             } else {
                 debug!(
-                    "[MINIGAME-SCORE] loss recorded for player={} ({}) stage={} (times_played={})",
+                    "[MINIGAME-SCORE]  loss recorded for player={} ({}) stage={} (times_played={})",
                     sender, player_name, job.stage_guid, result.times_played,
                 );
             }
         }
         Err(e) => {
             debug!(
-                "[MINIGAME-SCORE] DB upsert failed for player={} stage={} score={}: {}",
+                "[MINIGAME-SCORE]  DB upsert failed for player={} stage={} score={}: {}",
                 sender, job.stage_guid, job.score, e
             );
         }
@@ -2755,13 +2787,13 @@ pub fn persist_minigame_score(sender: u32, job: &ScoreSaveJob, game_server: &Gam
         )) {
             Ok(()) => {
                 debug!(
-                    "[STAGE-UNLOCK] marked stage_guid={} completed for player={} ({}) at epoch {}",
+                    "[STAGE-UNLOCK]  marked stage_guid={} completed for player={} ({}) at epoch {}",
                     job.stage_guid, sender, player_name, now,
                 );
             }
             Err(e) => {
                 debug!(
-                    "[STAGE-UNLOCK] failed to write PlayerMinigameStages row for player={} stage={}: {}",
+                    "[STAGE-UNLOCK]  failed to write PlayerMinigameStages row for player={} stage={}: {}",
                     sender, job.stage_guid, e
                 );
             }
@@ -2770,71 +2802,32 @@ pub fn persist_minigame_score(sender: u32, job: &ScoreSaveJob, game_server: &Gam
 }
 
 pub fn persist_player_credits(sender: u32, game_server: &GameServer) {
-    let Some(player_repos) = game_server.player_repositories() else {
-        return;
-    };
+    let Some(player_repos) = game_server.player_repositories() else { return; };
 
-    let credits: u32 = match game_server
-        .lock_enforcer()
-        .read_characters(|_| CharacterLockRequest {
-            read_guids: vec![player_guid(sender)],
-            write_guids: Vec::new(),
-            character_consumer: |_, characters_read, _, _| {
-                let credits = characters_read.get(&player_guid(sender)).and_then(|c| {
-                    match &c.stats.character_type {
-                        CharacterType::Player(p) => Some(p.credits),
-                        _ => None,
+    game_server.lock_enforcer().read_characters(|_| CharacterLockRequest {
+        read_guids: Vec::new(),
+        write_guids: vec![player_guid(sender)],
+        character_consumer: |_, _, mut characters, _| {
+            let Some(character) = characters.get_mut(&player_guid(sender)) else { return; };
+            let CharacterType::Player(player) = &mut character.stats.character_type else { return; };
+            if let Err(e) = super::world_reward::settle(sender, player, game_server) {
+                debug!("[CREDITS] {}", e);
+                return;
+            }
+            if let Some(status) = &mut player.minigame_status {
+                if matches!(&status.type_data, MinigameTypeData::Daily { game } if game.has_pending_reward()) {
+                    if let Err(e) = super::daily::handle(sender, status, &mut player.credits, &["retry"], game_server) {
+                        debug!("[CREDITS] Daily receipt still pending for {}: {}", sender, e);
+                        return;
                     }
-                });
-                Ok::<Option<u32>, ProcessPacketError>(credits)
-            },
-        }) {
-        Ok(Some(c)) => c,
-        Ok(None) => {
-            debug!(
-                "[CREDITS] player {} not in character table — skipping credits persist",
-                sender
-            );
-            return;
-        }
-        Err(_) => {
-            debug!(
-                "[CREDITS] failed to read credits for player {} (lock-enforcer error) — skipping persist",
-                sender
-            );
-            return;
-        }
-    };
-
-    let rt = match Ok::<&'static tokio::runtime::Runtime, std::io::Error>(&*crate::DB_RUNTIME) {
-        Ok(rt) => rt,
-        Err(e) => {
-            debug!(
-                "[CREDITS] failed to create tokio runtime for credits persist (player={} credits={}): {}",
-                sender, credits, e
-            );
-            return;
-        }
-    };
-
-    match rt.block_on(
-        player_repos
-            .player
-            .update_credits(sender as u64, credits as i32),
-    ) {
-        Ok(()) => {
-            debug!(
-                "[CREDITS] persisted credits={} for player={}",
-                credits, sender
-            );
-        }
-        Err(e) => {
-            debug!(
-                "[CREDITS] DB update failed for player={} credits={}: {}",
-                sender, credits, e
-            );
-        }
-    }
+                }
+            }
+            match crate::DB_RUNTIME.block_on(player_repos.player.update_credits(sender as u64, player.credits as i32)) {
+                Ok(()) => debug!("[CREDITS] Persisted credits={} for player={}", player.credits, sender),
+                Err(e) => debug!("[CREDITS] Failed to persist player {} credits: {}", sender, e),
+            }
+        },
+    });
 }
 
 pub fn persist_battle_class_xp(sender: u32, game_server: &GameServer) {
@@ -2882,13 +2875,37 @@ pub fn persist_battle_class_xp(sender: u32, game_server: &GameServer) {
         total_xp as i32,
     )) {
         Ok(()) => debug!(
-            "[BATTLE-CLASS] persisted XP for player={} class={} level={} total_xp={}",
+            "[BATTLE-CLASS]  persisted XP for player={} class={} level={} total_xp={}",
             sender, active_id, level, total_xp
         ),
         Err(e) => debug!(
-            "[BATTLE-CLASS] XP persist failed for player={} class={}: {}",
+            "[BATTLE-CLASS]  XP persist failed for player={} class={}: {}",
             sender, active_id, e
         ),
+    }
+}
+
+pub fn persist_rank_reward_items(sender: u32, item_guids: &[u32], game_server: &GameServer) {
+    let Some(player_repos) = game_server.player_repositories() else {
+        return;
+    };
+    let rt = &*crate::DB_RUNTIME;
+    for &guid in item_guids {
+        match rt.block_on(player_repos.inventory.add_item(
+            player_guid(sender),
+            guid as i32,
+            1,
+            guid as u64,
+        )) {
+            Ok(()) => debug!(
+                "[RANK-REWARD]  granted + persisted reward item {} to player {}",
+                guid, sender
+            ),
+            Err(e) => debug!(
+                "[RANK-REWARD]  failed to persist reward item {} for player {}: {}",
+                guid, sender, e
+            ),
+        }
     }
 }
 
@@ -2977,6 +2994,103 @@ fn handle_flash_payload_game_result(
     Ok(broadcasts)
 }
 
+#[cfg(test)]
+#[path = "daily_protocol_tests.rs"]
+mod daily_protocol_tests;
+
+#[cfg(test)]
+mod card_assault_config_tests {
+    use super::*;
+    #[test]
+    fn card_assault_exit_uses_native_leave_without_game_over() {
+        let packets = card_assault_exit_packets(4000, 117);
+        assert_eq!(packets.len(), 1);
+        let mut tunnel = Cursor::new(&packets[0][2..]);
+        let packet = TunneledPacket::<Vec<u8>>::deserialize(&mut tunnel).unwrap();
+        assert_eq!(packet.inner, [0x27, 0, 0x14, 0xa0, 0x0f, 0, 0, 255, 255, 255, 255, 117, 0, 0, 0]);
+    }
+    #[test]
+    fn card_assault_creation_waits_for_native_preparation() {
+        use byteorder::LittleEndian;
+
+        for native in [true, false] {
+            let mut root: MinigamesYamlRoot = serde_yaml::from_str(
+                include_str!("../../../config/minigames.yaml")
+            ).unwrap();
+            let portal = root.categories.iter_mut().find(|c| c.guid == 1).unwrap()
+                .portal_entries.iter_mut().find(|e| e.guid == 17).unwrap();
+            if !native {
+                let MinigameStageGroupChild::Stage(stage) = &mut Arc::get_mut(&mut portal.stage_group).unwrap().stages[1]
+                    else { panic!("Missing MP stage") };
+                stage.minigame_type = MinigameType::CombatZone;
+            }
+            let configs = AllMinigameConfigs {
+                stage_groups: BTreeMap::from([(117, (Arc::clone(&portal.stage_group), 17))]),
+                categories: root.categories,
+            };
+            let mut status = MinigameStatus {
+                group: MinigameMatchmakingGroup {
+                    stage_group_guid: 117, stage_guid: 4000,
+                    creation_time: Instant::now(), owner_guid: 2,
+                },
+                teleported_to_game: true, game_created: false, game_won: false,
+                score_entries: vec![], total_score: 0, awarded_credits: 0,
+                type_data: MinigameTypeData::Empty,
+            };
+            let broadcasts = create_active_minigame_if_uncreated(2, &configs, &mut status).unwrap();
+            let Broadcast::Single(2, packets) = &broadcasts[0] else { panic!("Wrong recipient") };
+            let mut tunnel = Cursor::new(&packets[1][2..]);
+            let packet = TunneledPacket::<Vec<u8>>::deserialize(&mut tunnel).unwrap();
+            assert_eq!(&packet.inner[..3], &[0x27, 0x00, 0x11]);
+
+            let mut reader = Cursor::new(packet.inner.as_slice());
+            assert_eq!(packet.inner[3 + 12 + 6 * 4 + 2 + 3 * 65 + 4 + 4], u8::from(!native));
+            reader.set_position(3 + 12 + 6 * 4 + 2 + 3 * 65 + 4 + 5);
+            let preload = <String as DeserializePacket>::deserialize(&mut reader).unwrap();
+            assert_eq!(preload, if native { "TradingCardAssets.txt" } else { "" });
+            assert_eq!(reader.read_u32::<LittleEndian>().unwrap(), 0);
+            assert_eq!(reader.read_u8().unwrap(), 0);
+            assert_eq!(reader.read_i32::<LittleEndian>().unwrap(), 4000);
+            assert_eq!(packet.inner.len() as u64 - reader.position(), 15);
+        }
+    }
+
+    #[test]
+    fn card_assault_portal_links_directly_to_native_stage() {
+        let root:MinigamesYamlRoot=serde_yaml::from_str(include_str!("../../../config/minigames.yaml")).unwrap();
+        let popular=root.categories.iter().find(|c|c.guid==1).unwrap();
+        let portal=popular.portal_entries.iter().find(|e|e.guid==17).unwrap();
+        assert!(!portal.is_flash);assert!(portal.is_popular);
+        assert_eq!(portal.stage_group.stage_select_map_name,"CardAssaultPortal");
+        let (groups,stages)=portal.stage_group.to_stage_group_definition(17);
+        assert_eq!(stages.len(),53);assert!(stages.iter().all(|s|s.portal_entry_guid==17));
+        let root=groups.iter().find(|g|g.guid==117).unwrap();
+        let mp=root.group_links.iter().find(|l|l.short_name=="mp").unwrap();
+        assert_eq!(mp.child_stage_definition_guid,4000);assert_eq!(mp.child_stage_group_definition_guid,0);
+        let MinigameStageGroupChild::StageGroup(sp)=&portal.stage_group.stages[0] else {panic!()};
+        assert!(sp.enabled); assert_eq!(sp.guid,116);
+        assert_eq!(sp.stage_select_map_name,"CardAssaultSeries1");
+        let enabled:Vec<_>=sp.stages.iter().filter_map(|child|match child {
+            MinigameStageGroupChild::Stage(s) if s.enabled=>Some(s.guid),_=>None
+        }).collect();
+        assert_eq!(enabled,(4001..=4032).collect::<Vec<_>>());
+        let MinigameStageGroupChild::Stage(mp)=&portal.stage_group.stages[1] else {panic!()};
+        assert_eq!(mp.zone_template_guid,200);assert!(matches!(mp.minigame_type,MinigameType::CardAssault));
+        let MinigameStageGroupChild::StageGroup(sp2)=&portal.stage_group.stages[2] else {panic!()};
+        assert_eq!(sp2.guid,126); assert_eq!(sp2.stage_select_map_name,"CardAssaultSeries2");
+
+        let expected=[4040,4041,4042,4043,4056,4057,4058,4048,4049,4050,4044,4045,4046,4047,4051,4052,4053,4054,4055,4059];
+        assert_eq!(sp2.stages.len(),expected.len());
+        for (index,(child,guid)) in sp2.stages.iter().zip(expected).enumerate() {
+            let MinigameStageGroupChild::Stage(stage)=child else {panic!()};
+            assert!(stage.enabled); assert_eq!(stage.guid,guid);
+            assert_eq!(stage.short_name,format!("stage{:02}",index+1));
+            assert_eq!(stage.name_id,53771+index as u32);
+            assert_eq!(stage.require_previous_completed,index>0);
+        }
+    }
+}
+
 fn handle_flash_payload(
     payload: FlashPayload,
     sender: u32,
@@ -2985,6 +3099,27 @@ fn handle_flash_payload(
     let parts: Vec<&str> = payload.payload.split('\t').collect();
     if parts.is_empty() {
         return Ok(vec![]);
+    }
+
+    if !matches!(
+        parts[0],
+        "FRServer_GameClose" | "FRServer_RequestStageId" | "FRServer_Pause"
+    ) {
+        let daily_result = handle_minigame_packet_write(
+            sender,
+            game_server,
+            &payload.header,
+            |status, _, credits, _, _, _| {
+                if matches!(status.type_data, MinigameTypeData::Daily { .. }) {
+                    super::daily::handle(sender, status, credits, &parts, game_server).map(Some)
+                } else {
+                    Ok(None)
+                }
+            },
+        )?;
+        if let Some(broadcasts) = daily_result {
+            return Ok(broadcasts);
+        }
     }
 
     match parts[0] {
@@ -3525,8 +3660,13 @@ pub fn create_active_minigame_if_uncreated(
                     unknown14: false,
                     unknown15: false,
                     unknown16: false,
-                    show_end_score_screen: true,
-                    unknown18: "".to_string(),
+                    show_end_score_screen: !matches!(stage_config.minigame_type(), MinigameType::CardAssault),
+
+                    preload_asset_file: if matches!(stage_config.minigame_type(), MinigameType::CardAssault) {
+                        "TradingCardAssets.txt".to_string()
+                    } else {
+                        String::new()
+                    },
                     unknown19: 0,
                     unknown20: false,
                     stage_definition_guid: minigame_status.group.stage_guid,
@@ -3571,6 +3711,16 @@ fn award_credits(
     Ok((broadcasts, awarded_credits))
 }
 
+fn card_assault_exit_packets(stage: i32, group: i32) -> Vec<Vec<u8>> {
+
+    vec![GamePacket::serialize(&TunneledPacket {
+        unknown1: true,
+        inner: LeaveActiveMinigame {
+            header: MinigameHeader { stage_guid: stage, sub_op_code: -1, stage_group_guid: group },
+        },
+    })]
+}
+
 fn leave_active_minigame_single_player_if_any(
     sender: u32,
     characters_table_write_handle: &mut CharacterTableWriteHandle<'_>,
@@ -3587,6 +3737,7 @@ fn leave_active_minigame_single_player_if_any(
         _ => 0,
     };
 
+    let mut granted_reward_items: Vec<u32> = Vec::new();
     let (mut broadcasts, previous_location, skip, save_job) = characters_table_write_handle
         .update_value_indices(player_guid(sender), |possible_character_write_handle, _| {
             let Some(character_write_handle) = possible_character_write_handle else {
@@ -3609,12 +3760,16 @@ fn leave_active_minigame_single_player_if_any(
 
             let previous_location = player.previous_location.clone();
 
+            crate::card_assault::redemption::settle(sender, player, game_server)?;
             let Some(minigame_status) = &mut player.minigame_status else {
                 return Ok((Vec::new(), previous_location, true, None));
             };
 
+            if matches!(&minigame_status.type_data, MinigameTypeData::Daily { game } if game.has_pending_reward()) {
+                super::daily::handle(sender, minigame_status, &mut player.credits, &["retry"], game_server)?;
+            }
             let removal_result = shared_minigame_data.remove_player(sender, minigame_status)?;
-            debug!("remove_player result: game_won={}, score_entries={}, total_score={}",
+            debug!(" remove_player result: game_won={}, score_entries={}, total_score={}",
                 minigame_status.game_won, minigame_status.score_entries.len(), minigame_status.total_score);
 
             let save_job = match stage_config.minigame_type() {
@@ -3635,7 +3790,7 @@ fn leave_active_minigame_single_player_if_any(
                             .complete(minigame_status.group.stage_guid, minigame_status.total_score);
                     }
                     debug!(
-                        "[MINIGAME-SCORE] Capturing ScoreSaveJob from leave path: stage_guid={} score={} won={} play_time_s={}",
+                        "[MINIGAME-SCORE]  Capturing ScoreSaveJob from leave path: stage_guid={} score={} won={} play_time_s={}",
                         minigame_status.group.stage_guid,
                         score,
                         minigame_status.game_won,
@@ -3651,7 +3806,7 @@ fn leave_active_minigame_single_player_if_any(
                 _ => None,
             };
 
-            let mut broadcasts = if minigame_status.awarded_credits > 0 {
+            let mut broadcasts = if minigame_status.awarded_credits > 0 || super::daily::is_daily(stage_config.minigame_type()) {
                 Vec::new()
             } else {
                 award_credits(
@@ -3673,22 +3828,42 @@ fn leave_active_minigame_single_player_if_any(
             .map(|xp| xp.max(0) as u32)
             .unwrap_or(0);
             let active_battle_class_id = player.active_battle_class;
+
+            let mut crossed_rewards: Vec<u32> = Vec::new();
+
+            let mut rank_up_ding: Option<bool> = None;
             let battle_class_progress: Option<(u32, u32, u32)> =
                 if awarded_battle_class_xp > 0 {
                     player
                         .battle_classes
                         .get_mut(&active_battle_class_id)
                         .map(|bc| {
+                            let old_total_xp = bc.total_xp;
                             bc.total_xp = bc.total_xp.saturating_add(awarded_battle_class_xp);
+                            crossed_rewards = rank_rewards_crossed(
+                                active_battle_class_id,
+                                old_total_xp,
+                                bc.total_xp,
+                            );
+                            let (old_level, _) = level_and_progress_for_total_xp(old_total_xp);
                             let (level, xp_in_level) =
                                 level_and_progress_for_total_xp(bc.total_xp);
+                            if level > old_level {
+
+                                let old_named_rank = (old_level - 1) / 3;
+                                let new_named_rank = (level - 1) / 3;
+                                rank_up_ding = Some(new_named_rank > old_named_rank);
+                            }
                             (level, xp_in_level, bc.total_xp)
                         })
                 } else {
                     None
                 };
 
-            let mut last_packets = vec![
+            let mut last_packets = if matches!(stage_config.minigame_type(), MinigameType::CardAssault) {
+                crate::card_assault::bridge::leave(player_guid(sender));
+                card_assault_exit_packets(minigame_status.group.stage_guid, minigame_status.group.stage_group_guid)
+            } else { vec![
                     GamePacket::serialize(&TunneledPacket {
                         unknown1: true,
                         inner: FlashPayload {
@@ -3773,7 +3948,7 @@ fn leave_active_minigame_single_player_if_any(
                             },
                         },
                     }),
-                ];
+                ] };
 
             if let Some((level, xp_in_level, total_xp)) = battle_class_progress {
                 last_packets.push(GamePacket::serialize(&TunneledPacket {
@@ -3785,6 +3960,46 @@ fn leave_active_minigame_single_player_if_any(
                         total_xp,
                     },
                 }));
+            }
+
+            if let Some(is_major_rank_up) = rank_up_ding {
+                let ding_script = if is_major_rank_up {
+                    "UIGlobal.showBattleClassDing"
+                } else {
+                    "UIGlobal.showBattleClassMiniDing"
+                };
+                last_packets.push(GamePacket::serialize(&TunneledPacket {
+                    unknown1: true,
+                    inner: ExecuteScriptWithStringParams {
+                        script_name: ding_script.to_string(),
+                        params: vec![],
+                    },
+                }));
+            }
+
+            for &reward_guid in &crossed_rewards {
+                player.inventory.insert(reward_guid);
+                if let Some(item_def) = game_server.items().get(&reward_guid) {
+                    last_packets.push(GamePacket::serialize(&TunneledPacket {
+                        unknown1: true,
+                        inner: AddItems {
+                            data: AddItemsData {
+                                item: Item {
+                                    definition_id: reward_guid,
+                                    tint: 0,
+                                    guid: reward_guid,
+                                    quantity: 1,
+                                    num_consumed: 0,
+                                    last_use_time: 0,
+                                    market_data: MarketData::None,
+                                    unknown2: false,
+                                },
+                                definition: item_def.clone(),
+                            },
+                        },
+                    }));
+                }
+                granted_reward_items.push(reward_guid);
             }
 
             let last_broadcast = Broadcast::Single(sender, last_packets);
@@ -3807,6 +4022,10 @@ fn leave_active_minigame_single_player_if_any(
 
     if skip {
         return Ok((Vec::new(), save_job));
+    }
+
+    if !granted_reward_items.is_empty() {
+        persist_rank_reward_items(sender, &granted_reward_items, game_server);
     }
 
     let instance_guid = game_server.get_or_create_instance(
@@ -4071,7 +4290,7 @@ pub fn leave_active_minigame_if_any(
 
     if opponent_forfeited {
         debug!(
-            "Opponent forfeited! Awarding win to {} remaining player(s)",
+            " Opponent forfeited! Awarding win to {} remaining player(s)",
             remaining_players
         );
 
@@ -4088,7 +4307,7 @@ pub fn leave_active_minigame_if_any(
                     if let CharacterType::Player(player) = &mut char_write.stats.character_type {
                         if let Some(minigame_status) = &mut player.minigame_status {
                             debug!(
-                                "Setting game_won=true for player {} (opponent forfeited)",
+                                " Setting game_won=true for player {} (opponent forfeited)",
                                 short_member_guid
                             );
                             minigame_status.game_won = true;

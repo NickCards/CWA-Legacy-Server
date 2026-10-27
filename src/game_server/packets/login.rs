@@ -11,6 +11,36 @@ pub struct LoginRequest {
     pub version: String,
 }
 
+#[derive(SerializePacket)]
+pub struct UpdateClientSessionData {
+    pub session_id: String,
+    pub station_name: String,
+    pub session_metadata: String,
+    pub realm: String,
+}
+
+impl GamePacket for UpdateClientSessionData {
+    type Header = OpCode;
+    const HEADER: OpCode = OpCode::UpdateClientSessionData;
+}
+
+#[cfg(test)]
+mod card_assault_session_tests {
+    use super::*;
+
+    #[test]
+    fn card_assault_session_update_matches_native_four_string_reader() {
+        let packet = UpdateClientSessionData {
+            session_id: "abc".into(), station_name: "u".into(),
+            session_metadata: "".into(), realm: "r".into(),
+        };
+        assert_eq!(GamePacket::serialize(&packet), vec![
+            0x52, 0, 3, 0, 0, 0, b'a', b'b', b'c',
+            1, 0, 0, 0, b'u', 0, 0, 0, 0, 1, 0, 0, 0, b'r',
+        ]);
+    }
+}
+
 #[derive(SerializePacket, DeserializePacket)]
 pub struct LoginReply {
     pub logged_in: bool,

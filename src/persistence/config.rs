@@ -27,7 +27,7 @@ impl PersistenceConfig {
     fn apply_env_overrides(&mut self) {
         if let Ok(v) = std::env::var("CWA_API_BASE_URL") {
             if !v.trim().is_empty() {
-                crate::info!("DEV override: API base_url -> {}", v);
+                crate::info!("Persistence endpoint configured from environment");
                 self.base_url = v;
             }
         }

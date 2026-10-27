@@ -640,7 +640,7 @@ impl SaberDuelGame {
             .unwrap_or_else(|| wield_type_from_item_guids(&items, game_server));
 
         debug!(
-            "AI Character setup: model_id={}, attachments={}, wield_type={:?}",
+            " AI Character setup: model_id={}, attachments={}, wield_type={:?}",
             self.config.ai.model_id,
             attachments.len(),
             wield_type
@@ -652,6 +652,7 @@ impl SaberDuelGame {
             Pos::default(),
             1.0,
             CharacterType::AmbientNpc(AmbientNpc {
+                behavior: Default::default(),
                 base_npc: BaseNpc {
                     model_id: self.config.ai.model_id,
                     texture_alias: String::new(),
@@ -674,6 +675,8 @@ impl SaberDuelGame {
                     spawn_animation_id: 1,
                 },
                 procedure_on_interact: None,
+                possible_model_ids: Vec::new(),
+                visuals: Default::default(),
             }),
             None,
             None,

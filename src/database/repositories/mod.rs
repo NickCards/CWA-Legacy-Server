@@ -1,4 +1,5 @@
 pub mod customizations;
+pub mod card_assault;
 pub mod item_categories;
 pub mod item_classes;
 pub mod items;
@@ -9,6 +10,7 @@ pub mod marketplace;
 pub mod marketplace_billboards;
 pub mod marketplace_categories;
 pub mod marketplace_item_groups;
+pub mod npcs;
 pub mod pets;
 pub mod sales;
 
@@ -42,6 +44,7 @@ pub use marketplace_item_groups::{
     MarketplaceItemGroupMemberRow, MarketplaceItemGroupRow, MarketplaceItemGroupsRepository,
 };
 pub use mounts::MountsRepository;
+pub use npcs::{NpcSpawnPointRow, NpcTemplateRow, NpcsRepository};
 pub use pets::{PetConfigRow, PetsRepository};
 pub use sales::{SaleEntry, SalesRepository};
 
@@ -63,6 +66,7 @@ pub use player_social_profile::{PlayerSocialProfileData, PlayerSocialProfileRepo
 use crate::persistence::{ApiClient, PersistenceError};
 
 pub struct PlayerRepositories {
+    pub card_assault: card_assault::CardAssaultRepository,
     pub player: PlayerRepository,
     pub session: PlayerSessionRepository,
     pub appearance: PlayerAppearanceRepository,
@@ -81,6 +85,7 @@ pub struct PlayerRepositories {
 impl PlayerRepositories {
     pub fn new(api: ApiClient) -> Self {
         Self {
+            card_assault: card_assault::CardAssaultRepository::new(api.clone()),
             player: PlayerRepository::new(api.clone()),
             session: PlayerSessionRepository::new(api.clone()),
             appearance: PlayerAppearanceRepository::new(api.clone()),

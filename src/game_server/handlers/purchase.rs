@@ -32,7 +32,7 @@ pub fn process_purchase_packet(
     let raw_sub_op = cursor.read_u16::<LittleEndian>()?;
     let remaining = cursor.get_ref().len() - cursor.position() as usize;
     debug!(
-        "[STORE/PURCHASE] sub-op=0x{:02x} ({}) from sender {} ({} payload bytes)",
+        "[STORE/PURCHASE]  sub-op=0x{:02x} ({}) from sender {} ({} payload bytes)",
         raw_sub_op, raw_sub_op, sender, remaining
     );
 
@@ -48,7 +48,7 @@ pub fn process_purchase_packet(
 
     if !op.is_request() {
         debug!(
-            "[STORE/PURCHASE] sub-op 0x{:02x} ({:?}) is a response, not a request - ignoring",
+            "[STORE/PURCHASE]  sub-op 0x{:02x} ({:?}) is a response, not a request - ignoring",
             raw_sub_op, op
         );
         return Ok(Vec::new());
@@ -80,7 +80,7 @@ fn process_enable_marketplace(
     sender: u32,
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     debug!(
-        "[STORE/PURCHASE] Replying EnableMarketplace(true) to sender {}",
+        "[STORE/PURCHASE]  Replying EnableMarketplace(true) to sender {}",
         sender
     );
     Ok(vec![Broadcast::Single(
@@ -100,7 +100,7 @@ fn process_store_categories(
     let locale = read_optional_locale(cursor);
     let rows = game_server.marketplace_store_categories();
     debug!(
-        "[STORE/PURCHASE] StoreCategories({} rows, locale={:?}) → sender {}",
+        "[STORE/PURCHASE]  StoreCategories({} rows, locale={:?}) -> sender {}",
         rows.len(),
         locale,
         sender
@@ -116,7 +116,7 @@ fn process_store_categories(
 
 fn process_unknown_13(sender: u32) -> Result<Vec<Broadcast>, ProcessPacketError> {
     debug!(
-        "[STORE/PURCHASE] sub-op 0x13 from sender {} - logged, no reply",
+        "[STORE/PURCHASE]  sub-op 0x13 from sender {} - logged, no reply",
         sender
     );
     Ok(Vec::new())
@@ -130,7 +130,7 @@ fn process_store_category_groups(
     let locale = read_optional_locale(cursor);
     let rows = game_server.marketplace_store_category_groups();
     debug!(
-        "[STORE/PURCHASE] StoreCategoryGroups({} rows, locale={:?}) → sender {}",
+        "[STORE/PURCHASE]  StoreCategoryGroups({} rows, locale={:?}) -> sender {}",
         rows.len(),
         locale,
         sender
@@ -152,7 +152,7 @@ fn process_store_item_groups(
     let locale = read_optional_locale(cursor);
     let rows = game_server.marketplace_item_groups_db();
     debug!(
-        "[STORE/PURCHASE] StoreItemGroups({} rows, locale={:?}) → sender {}",
+        "[STORE/PURCHASE]  StoreItemGroups({} rows, locale={:?}) -> sender {}",
         rows.len(),
         locale,
         sender
@@ -171,13 +171,14 @@ pub fn build_store_categories(rows: &[MarketplaceCategoryRow]) -> StoreCategorie
         categories: rows
             .iter()
             .filter(|r| r.visible)
+
             .map(|row| StoreCategory {
                 guid: row.category_guid as u32,
-                unknown1: row.unknown1,
-                unknown2: row.unknown2,
-                unknown3: row.unknown3,
-                unknown4: row.unknown4,
-                unknown5: row.unknown5,
+                unknown1: if row.category_guid == 91 { 91 } else { row.unknown1 },
+                unknown2: if row.category_guid == 91 { row.name_id } else { row.unknown2 },
+                unknown3: if row.category_guid == 91 { row.icon_set_id } else { row.unknown3 },
+                unknown4: if row.category_guid == 91 { 0 } else { row.unknown4 },
+                unknown5: if row.category_guid == 91 { 0 } else { row.unknown5 },
             })
             .collect(),
     }
@@ -256,4 +257,28 @@ fn read_optional_locale(cursor: &mut Cursor<&[u8]>) -> Option<String> {
         return None;
     }
     LocaleRequest::deserialize(cursor).ok().map(|r| r.locale)
+}
+
+#[cfg(test)]
+mod card_assault_category_tests {
+    use super::*;
+    use packet_serialize::SerializePacket;
+
+    #[test]
+    fn hot_items_zero_default_row_cannot_create_native_root_cycle() {
+        let row = MarketplaceCategoryRow {
+            category_guid: 91, name_id: 4433, icon_set_id: 5393,
+            sort_order: 5, visible: true,
+            unknown1: 0, unknown2: 0, unknown3: 0, unknown4: 0, unknown5: 0,
+        };
+        let packet = build_store_categories(&[row]);
+        let mut bytes = Vec::new();
+        packet.categories[0].serialize(&mut bytes);
+
+        let words: Vec<u32> = bytes.chunks_exact(4)
+            .map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
+        assert_eq!(words, [91, 91, 4433, 5393, 0, 0]);
+        assert_ne!(words[1], words[5]);
+        assert_eq!(bytes.len(), 24);
+    }
 }

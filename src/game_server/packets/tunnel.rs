@@ -32,7 +32,7 @@ fn deserialize_tunneled_packet(
 
     if inner_size as usize > available {
         crate::debug!(
-            "TUNNEL MISMATCH! inner_size={} > available={}",
+            " TUNNEL MISMATCH! inner_size={} > available={}",
             inner_size,
             available
         );

@@ -38,7 +38,7 @@ impl DeserializePacket for FriendRequestPacket {
         let name_len = u32::deserialize(cursor)? as usize;
 
         if name_len > 256 {
-            crate::debug!("Friend request name length too long: {}", name_len);
+            crate::debug!(" Friend request name length too long: {}", name_len);
             return Err(DeserializePacketError::UnknownDiscriminator);
         }
 
@@ -92,16 +92,14 @@ pub fn handle_friend_request(
     sender_name: &str,
     request: &FriendRequestPacket,
 ) -> FriendRequestResult {
-    crate::debug!("═══════════════════════════════════════════════════════");
-    crate::debug!("FRIEND REQUEST RECEIVED");
-    crate::debug!("═══════════════════════════════════════════════════════");
-    crate::debug!("From: {} (GUID: {})", sender_name, sender);
-    crate::debug!("To: '{}'", request.target_name);
-    crate::debug!("Sub-opcode: {:?}", request.sub_opcode);
+    crate::debug!(" FRIEND REQUEST RECEIVED");
+    crate::debug!(" From: {} (GUID: {})", sender_name, sender);
+    crate::debug!(" To: '{}'", request.target_name);
+    crate::debug!(" Sub-opcode: {:?}", request.sub_opcode);
 
     let sender_full_name = sender_name.to_string();
     if request.target_name.eq_ignore_ascii_case(&sender_full_name) {
-        crate::debug!("Player trying to add themselves as friend!");
+        crate::debug!("  Player trying to add themselves as friend!");
 
         return FriendRequestResult {
             response: FriendRequestResponse {
@@ -114,8 +112,7 @@ pub fn handle_friend_request(
         };
     }
 
-    crate::debug!("Valid friend request - needs player lookup");
-    crate::debug!("═══════════════════════════════════════════════════════");
+    crate::debug!("  Valid friend request - needs player lookup");
 
     FriendRequestResult {
         response: FriendRequestResponse {
@@ -148,12 +145,12 @@ impl SerializePacket for FriendRequestNotification {
 
         let packet_hex: Vec<String> = buffer.iter().map(|b| format!("{:02x}", b)).collect();
         crate::debug!(
-            "FriendRequestNotification packet ({} bytes):",
+            " FriendRequestNotification packet ({} bytes):",
             buffer.len()
         );
-        crate::debug!("Hex: [{}]", packet_hex.join(", "));
+        crate::debug!(" Hex: [{}]", packet_hex.join(", "));
         crate::debug!(
-            "From: {} (GUID: {})",
+            " From: {} (GUID: {})",
             self.from_player_name,
             self.from_player_guid
         );
@@ -183,10 +180,10 @@ impl SerializePacket for FriendRequestNotificationV2 {
 
         let packet_hex: Vec<String> = buffer.iter().map(|b| format!("{:02x}", b)).collect();
         crate::debug!(
-            "FriendRequestNotificationV2 packet ({} bytes):",
+            " FriendRequestNotificationV2 packet ({} bytes):",
             buffer.len()
         );
-        crate::debug!("Hex: [{}]", packet_hex.join(", "));
+        crate::debug!(" Hex: [{}]", packet_hex.join(", "));
     }
 }
 
@@ -219,10 +216,10 @@ impl SerializePacket for PendingFriendRequestDataSource {
 
         let packet_hex: Vec<String> = buffer.iter().map(|b| format!("{:02x}", b)).collect();
         crate::debug!(
-            "PendingFriendRequestDataSource packet ({} bytes):",
+            " PendingFriendRequestDataSource packet ({} bytes):",
             buffer.len()
         );
-        crate::debug!("Hex: [{}]", packet_hex.join(", "));
+        crate::debug!(" Hex: [{}]", packet_hex.join(", "));
     }
 }
 
@@ -250,10 +247,10 @@ impl SerializePacket for ChatFriendRequestNotification {
 
         let packet_hex: Vec<String> = buffer.iter().map(|b| format!("{:02x}", b)).collect();
         crate::debug!(
-            "ChatFriendRequestNotification packet ({} bytes):",
+            " ChatFriendRequestNotification packet ({} bytes):",
             buffer.len()
         );
-        crate::debug!("Hex: [{}]", packet_hex.join(", "));
+        crate::debug!(" Hex: [{}]", packet_hex.join(", "));
     }
 }
 
@@ -270,6 +267,6 @@ impl SerializePacket for ProfileModeOverridePacket {
         self.player_guid.serialize(buffer);
         (if self.force_edit_mode { 1u8 } else { 0u8 }).serialize(buffer);
 
-        crate::debug!("Sent ProfileModeOverride packet to force edit mode");
+        crate::debug!(" Sent ProfileModeOverride packet to force edit mode");
     }
 }

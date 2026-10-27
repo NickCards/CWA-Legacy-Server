@@ -265,6 +265,37 @@ impl From<ZoneConfig> for ZoneTemplate {
 }
 
 impl ZoneTemplate {
+
+    pub fn push_character_template(&mut self, template: NpcTemplate) {
+
+        if template.discriminant == super::unique_guid::DATABASE_AMBIENT_NPC_DISCRIMINANT {
+            if let Some(existing) = self.characters.iter_mut().find(|npc| {
+                template.key.is_some()
+                    && npc.key == template.key
+                    && npc.discriminant == AMBIENT_NPC_DISCRIMINANT
+                    && matches!(npc.character_type, CharacterType::Transport(_))
+            }) {
+                existing.discriminant = template.discriminant;
+                existing.index = template.index;
+                existing.pos = template.pos;
+                existing.rot = template.rot;
+                existing.scale = template.scale;
+                return;
+            }
+        }
+        self.characters.push(template);
+    }
+
+    pub fn replace_legacy_ambient(&mut self, index: u16) -> bool {
+        let before = self.characters.len();
+        self.characters.retain(|npc| {
+            !(npc.discriminant == AMBIENT_NPC_DISCRIMINANT
+                && npc.index == index
+                && matches!(npc.character_type, CharacterType::AmbientNpc(_)))
+        });
+        self.characters.len() != before
+    }
+
     pub fn to_zone_instance(
         &self,
         instance_guid: u64,
@@ -1338,6 +1369,9 @@ pub fn interact_with_character(
     game_server: &GameServer,
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     let requester_guid = shorten_player_guid(requester)?;
+    if let Some(broadcasts) = super::world_reward::try_collect(requester_guid, target, game_server)? {
+        return Ok(broadcasts);
+    }
     let broadcast_supplier: WriteLockingBroadcastSupplier = game_server
         .lock_enforcer()
         .read_characters(|_| CharacterLockRequest {
@@ -1427,4 +1461,41 @@ pub fn teleport_within_zone(
             },
         })],
     )]
+}
+
+#[cfg(test)]
+mod ambient_tests {
+    use super::*;
+    use crate::database::repositories::npcs::AmbientNpcPlacementRow;
+
+    #[test]
+    fn sql_breaker_replaces_legacy_transport_and_preserves_interaction() {
+        let (mut zones, _, _) = load_zones(Path::new("config"))
+            .unwrap_or_else(|_| panic!("Zone config must load"));
+        let temple = zones.get_mut(&24).unwrap();
+        let before = temple.characters.len();
+        let rows: Vec<AmbientNpcPlacementRow> = serde_json::from_str(include_str!(
+            "../../../tests/data/temple_ambient.json"
+        )).unwrap();
+        let mut row = rows.into_iter().find(|r| r.template_key == "breaker").unwrap();
+        row.pos_x = 123.0;
+        row.rot_z = 0.5;
+        temple.push_character_template(super::super::ambient_npc::build_template(&row).unwrap());
+        assert_eq!(temple.characters.len(), before);
+        let breakers: Vec<_> = temple.characters.iter()
+            .filter(|npc| npc.key.as_deref() == Some("breaker")).collect();
+        assert_eq!(breakers.len(), 1);
+        let breaker = breakers[0];
+        assert_eq!(breaker.pos.x, 123.0);
+        assert_eq!(breaker.rot.z, 0.5);
+        assert_eq!(breaker.index, row.id as u16);
+        assert_eq!(breaker.cursor, Some(53));
+        let CharacterType::Transport(transport) = &breaker.character_type else {
+            panic!("Breaker must retain transport behavior");
+        };
+        assert!(transport.show_icon);
+        assert!(transport.base_npc.show_name);
+        assert_eq!(transport.base_npc.model_id, 1207);
+        assert_eq!(transport.base_npc.name_id, 19237);
+    }
 }

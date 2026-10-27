@@ -13,6 +13,7 @@ pub enum DataError {
     MissingDataLength,
     ExpectedFragment(ProtocolOpCode),
     BadSubPacketLength,
+    BufferTooSmall,
 }
 
 impl From<Error> for DataError {
@@ -132,6 +133,9 @@ pub fn fragment_data(
     };
 
     let max_size = max_fragment_data_size(buffer_size, session) as usize;
+    if max_size <= size_of::<u32>() {
+        return Err(DataError::BufferTooSmall);
+    }
 
     if remaining_data.len() <= max_size {
         packets.push(DataPacket::Single(data));
@@ -155,4 +159,17 @@ pub fn fragment_data(
     }
 
     Ok(packets)
+}
+
+#[cfg(test)]
+mod buffer_security_tests {
+    use super::*;
+    #[test]
+    fn too_small_fragment_buffers_fail_without_panicking_or_looping() {
+        let session = Some(Session {session_id: 1, crc_length:4, crc_seed:1,
+            allow_compression:true, use_encryption:false});
+        for size in 0..14 { assert!(fragment_data(size, &session, vec![1; 50]).is_err()); }
+        assert!(fragment_data(21, &session, vec![1; 50]).is_ok());
+        assert!(fragment_data(512, &session, vec![1; 1000]).is_ok());
+    }
 }

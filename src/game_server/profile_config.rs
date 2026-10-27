@@ -187,15 +187,15 @@ impl ProfileConfig {
                 hero.character_name
             );
             if hero.character_name.is_empty() {
-                crate::debug!(" character_name is EMPTY for hero ID {}", hero_id);
+                crate::debug!("  character_name is EMPTY for hero ID {}", hero_id);
 
                 format!("Hero {} (name_id: {})", hero_id, hero.name_id)
             } else {
-                crate::debug!("character_name found: '{}'", hero.character_name);
+                crate::debug!(" character_name found: '{}'", hero.character_name);
                 hero.character_name.clone()
             }
         } else {
-            crate::debug!("Hero with ID {} not found in heroes list", hero_id);
+            crate::debug!(" Hero with ID {} not found in heroes list", hero_id);
             format!("Hero {}", hero_id)
         }
     }

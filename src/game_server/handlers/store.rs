@@ -109,7 +109,9 @@ pub fn load_cost_map(
 ) -> Result<BTreeMap<u32, CostEntry>, ConfigError> {
     let mut result = BTreeMap::new();
     for (item_guid, item_def) in items {
-        let members = if sale_groups.contains(&item_def.category) {
+        let members = if crate::database::repositories::card_assault::PACK_ITEM_IDS.contains(item_guid) {
+            item_def.cost
+        } else if sale_groups.contains(&item_def.category) {
             let discounted = (item_def.cost as f64 * 0.9 - 1.0).max(0.0);
             discounted as u32
         } else {
@@ -145,7 +147,7 @@ pub fn build_costs_from_marketplace(listings: &[MarketplaceListing]) -> BTreeMap
                 .is_some()
             {
                 crate::debug!(
-                    "[STORE] Duplicate Marketplace listing for item_guid {} - keeping the first price ({})",
+                    "[STORE]  Duplicate Marketplace listing for item_guid {} - keeping the first price ({})",
                     item_guid, price,
                 );
             }
@@ -161,36 +163,36 @@ pub fn process_store_packet(
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     let raw_op_code = cursor.read_u16::<LittleEndian>()?;
     debug!(
-        "[STORE] Received store packet: opcode=0x{:02x} ({}) from sender {}",
+        "[STORE]  Received store packet: opcode=0x{:02x} ({}) from sender {}",
         raw_op_code, raw_op_code, sender
     );
 
     match StoreOpCode::try_from(raw_op_code) {
         Ok(op_code) => match op_code {
             StoreOpCode::ItemList => {
-                debug!("[STORE] ItemList request (not implemented)");
+                debug!("[STORE]  ItemList request (not implemented)");
                 Ok(Vec::new())
             }
             StoreOpCode::TransactionComplete => {
-                debug!("[STORE] TransactionComplete (sub-op 0x02) received from client - response sub-op, ignoring");
+                debug!("[STORE]  TransactionComplete (sub-op 0x02) received from client - response sub-op, ignoring");
                 Ok(Vec::new())
             }
             StoreOpCode::ItemDefinitionsReply => {
-                debug!("[STORE] ItemDefinitionsReply request (not implemented)");
+                debug!("[STORE]  ItemDefinitionsReply request (not implemented)");
                 Ok(Vec::new())
             }
             StoreOpCode::BuyItem => {
-                debug!("[STORE] Processing BuyItem");
+                debug!("[STORE]  Processing BuyItem");
                 process_buy_item(game_server, cursor, sender)
             }
             StoreOpCode::BuyCustomization => {
-                debug!("[STORE] Processing BuyCustomization");
+                debug!("[STORE]  Processing BuyCustomization");
                 process_buy_customization(game_server, cursor, sender)
             }
         },
         Err(_) => {
             debug!(
-                "[STORE] Unknown store sub-opcode: 0x{:02x} ({})",
+                "[STORE]  Unknown store sub-opcode: 0x{:02x} ({})",
                 raw_op_code, raw_op_code
             );
             Err(ProcessPacketError::new(
@@ -207,14 +209,14 @@ fn process_buy_customization(
     sender: u32,
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     debug!(
-        "[STORE/CUSTOMIZATION] process_buy_customization called for sender {}",
+        "[STORE/CUSTOMIZATION]  process_buy_customization called for sender {}",
         sender
     );
 
     let remaining = cursor.get_ref().len() - cursor.position() as usize;
     if remaining < 4 {
         debug!(
-            "[STORE/CUSTOMIZATION] No item_guid in packet ({} bytes remaining) - this is a customization state request",
+            "[STORE/CUSTOMIZATION]  No item_guid in packet ({} bytes remaining) - this is a customization state request",
             remaining
         );
 
@@ -223,7 +225,7 @@ fn process_buy_customization(
 
     let buy_customization: BuyCustomization = DeserializePacket::deserialize(cursor)?;
     debug!(
-        "[STORE/CUSTOMIZATION] Received BuyCustomization: item_guid={}",
+        "[STORE/CUSTOMIZATION]  Received BuyCustomization: item_guid={}",
         buy_customization.item_guid
     );
 
@@ -278,7 +280,7 @@ fn process_buy_customization(
                 let cost = if is_unchanged { 0 } else { base_cost };
 
                 debug!(
-                    "[STORE/CUSTOMIZATION] Cost for item {}: {} credits (base {}, unchanged={}, player has {})",
+                    "[STORE/CUSTOMIZATION]  Cost for item {}: {} credits (base {}, unchanged={}, player has {})",
                     buy_customization.item_guid, cost, base_cost, is_unchanged, player.credits
                 );
 
@@ -294,12 +296,12 @@ fn process_buy_customization(
                 player.credits -= cost;
                 let new_credits = player.credits;
                 debug!(
-                    "[STORE/CUSTOMIZATION] Credits deducted. New balance: {}",
+                    "[STORE/CUSTOMIZATION]  Credits deducted. New balance: {}",
                     new_credits
                 );
 
                 debug!(
-                    "[STORE/CUSTOMIZATION] Found {} customizations to apply",
+                    "[STORE/CUSTOMIZATION]  Found {} customizations to apply",
                     customizations_to_apply.len()
                 );
                 for c in &customizations_to_apply {
@@ -315,26 +317,26 @@ fn process_buy_customization(
                         .insert(customization.customization_slot, customization.guid);
         }
 
-                debug!("[STORE/CUSTOMIZATION] Attempting to persist to database...");
+                debug!("[STORE/CUSTOMIZATION]  Attempting to persist to database...");
                 if let Some(player_repos) = game_server.player_repositories() {
                     let player_guid_val = player_guid(sender);
                     debug!(
-                        "[STORE/CUSTOMIZATION] player_repositories available for player_guid {}",
+                        "[STORE/CUSTOMIZATION]  player_repositories available for player_guid {}",
                         player_guid_val
                     );
 
                     let customizations_for_db = customizations_to_apply.clone();
                     debug!(
-                        "[STORE/CUSTOMIZATION] Cloned {} customizations for DB update",
+                        "[STORE/CUSTOMIZATION]  Cloned {} customizations for DB update",
                         customizations_for_db.len()
                     );
 
                     if let Ok(rt) = Ok::<&'static tokio::runtime::Runtime, std::io::Error>(&*crate::DB_RUNTIME) {
-                        debug!("[STORE/CUSTOMIZATION] Tokio runtime created, executing DB updates...");
+                        debug!("[STORE/CUSTOMIZATION]  Tokio runtime created, executing DB updates...");
                         rt.block_on(async {
                             for customization in &customizations_for_db {
                                 debug!(
-                                    "[STORE/CUSTOMIZATION] Updating slot {:?} in database...",
+                                    "[STORE/CUSTOMIZATION]  Updating slot {:?} in database...",
                                     customization.customization_slot
                                 );
                                 let result = match customization.customization_slot {
@@ -416,30 +418,30 @@ fn process_buy_customization(
                                             .await
                                     }
                                     CustomizationSlot::None => {
-                                        debug!("[STORE/CUSTOMIZATION] ⏭Skipping None slot");
+                                        debug!("[STORE/CUSTOMIZATION]  Skipping None slot");
                                         Ok(())
                                     }
                                 };
 
                                 if let Err(e) = result {
                                     debug!(
-                                        "[STORE/CUSTOMIZATION] Failed to persist customization {:?} to database: {}",
+                                        "[STORE/CUSTOMIZATION]  Failed to persist customization {:?} to database: {}",
                                         customization.customization_slot, e
                                     );
                                 } else {
                                     debug!(
-                                        "[STORE/CUSTOMIZATION] Saved customization {:?} (guid: {}) to database for player {}",
+                                        "[STORE/CUSTOMIZATION]  Saved customization {:?} (guid: {}) to database for player {}",
                                         customization.customization_slot, customization.guid, player_guid_val
                                     );
                                 }
                             }
                         });
-                        debug!("[STORE/CUSTOMIZATION] Database updates complete");
+                        debug!("[STORE/CUSTOMIZATION]  Database updates complete");
                     } else {
-                        info!("[STORE/CUSTOMIZATION] Failed to create tokio runtime");
+                        info!("[STORE/CUSTOMIZATION]  Failed to create tokio runtime");
                     }
                 } else {
-                    debug!("[STORE/CUSTOMIZATION] No player_repositories available - running in YAML mode?");
+                    debug!("[STORE/CUSTOMIZATION]  No player_repositories available - running in YAML mode?");
                 }
 
                 let (_, instance_guid, chunk) = character_write_handle.index1();
@@ -493,7 +495,7 @@ fn process_customization_state_request(
     sender: u32,
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     debug!(
-        "[STORE/CUSTOMIZATION] Processing customization state request for sender {}",
+        "[STORE/CUSTOMIZATION]  Processing customization state request for sender {}",
         sender
     );
 
@@ -525,7 +527,7 @@ fn process_customization_state_request(
                 let mut current_customizations = Vec::new();
 
                 debug!(
-                    "[STORE/CUSTOMIZATION] Player {} has {} customization slots set",
+                    "[STORE/CUSTOMIZATION]  Player {} has {} customization slots set",
                     sender,
                     player.customizations.len()
                 );
@@ -546,7 +548,7 @@ fn process_customization_state_request(
                 }
 
                 debug!(
-                    "[STORE/CUSTOMIZATION] Sending InitCustomizations with {} customizations",
+                    "[STORE/CUSTOMIZATION]  Sending InitCustomizations with {} customizations",
                     current_customizations.len()
                 );
 
@@ -573,8 +575,11 @@ fn process_buy_item(
     let req: BuyItem = DeserializePacket::deserialize(cursor)?;
     let item_id = req.item_id as u32;
     let quantity = req.quantity.max(1);
+    if crate::database::repositories::card_assault::PACK_ITEM_IDS.contains(&item_id) {
+        return process_buy_card_assault_pack(game_server, sender, item_id, req.quantity);
+    }
     debug!(
-        "[STORE/BUY] BuyItem from sender {}: item_id={} qty={} (unknown1={}, unknown2={})",
+        "[STORE/BUY]  BuyItem from sender {}: item_id={} qty={} (unknown1={}, unknown2={})",
         sender, item_id, quantity, req.unknown1, req.unknown2
     );
 
@@ -585,7 +590,7 @@ fn process_buy_item(
         .cloned()
     {
         debug!(
-            "[STORE/BUY] item_id {} is an Item Set ({} members) — routing to set-buy",
+            "[STORE/BUY]  item_id {} is an Item Set ({} members) - routing to set-buy",
             item_id,
             group.members.len()
         );
@@ -696,7 +701,7 @@ fn process_buy_item(
                                 return Err(ProcessPacketError::new(
                                     ProcessPacketErrorType::ConstraintViolated,
                                     format!(
-                                        "Player {} already owns mount_id {} (synthetic item {}) — refusing duplicate purchase",
+                                        "Player {} already owns mount_id {} (synthetic item {}) - refusing duplicate purchase",
                                         sender, mount_id, item_id
                                     ),
                                 ));
@@ -730,7 +735,7 @@ fn process_buy_item(
                                 return Err(ProcessPacketError::new(
                                     ProcessPacketErrorType::ConstraintViolated,
                                     format!(
-                                        "Player {} already owns pet_id {} (synthetic item {}) — refusing duplicate purchase",
+                                        "Player {} already owns pet_id {} (synthetic item {}) - refusing duplicate purchase",
                                         sender, pet_id, item_id
                                     ),
                                 ));
@@ -753,7 +758,7 @@ fn process_buy_item(
                             return Err(ProcessPacketError::new(
                                 ProcessPacketErrorType::ConstraintViolated,
                                 format!(
-                                    "Player {} already owns lot template {} — refusing duplicate purchase",
+                                    "Player {} already owns lot template {} - refusing duplicate purchase",
                                     sender, zone_template_guid
                                 ),
                             ));
@@ -764,7 +769,7 @@ fn process_buy_item(
                 player.credits -= total_cost;
                 let new_credits = player.credits;
                 debug!(
-                    "[STORE/BUY] Charged {} credits for item {} x {} (new balance: {})",
+                    "[STORE/BUY]  Charged {} credits for item {} x {} (new balance: {})",
                     total_cost, item_id, quantity, new_credits
                 );
 
@@ -797,7 +802,7 @@ fn process_buy_item(
                     }
 
                     debug!(
-                        "[STORE/BUY] Granted lot (template {}) to player {} for {} credits",
+                        "[STORE/BUY]  Granted lot (template {}) to player {} for {} credits",
                         zone_template_guid, sender, total_cost
                     );
 
@@ -850,21 +855,21 @@ fn process_buy_item(
                             if let Err(e) = persist
                             {
                                 debug!(
-                                    "[STORE/BUY] DB INSERT into PlayerInventory failed for player {} item {}: {}",
+                                    "[STORE/BUY] Inventory update failed for player {} item {}: {}",
                                     sender, item_id, e
                                 );
                             } else {
                                 debug!(
-                                    "[STORE/BUY] Inserted item {} x {} into PlayerInventory for player {}",
+                                    "[STORE/BUY] Added item {} x {} to inventory for player {}",
                                     item_id, quantity, sender
                                 );
                             }
                         });
                     } else {
-                        info!("[STORE/BUY] Failed to create tokio runtime for DB INSERT");
+                        info!("[STORE/BUY] Failed to create runtime for inventory persistence");
                     }
                 } else {
-                    debug!("[STORE/BUY] No player_repositories - inventory not persisted (YAML mode?)");
+                    debug!("[STORE/BUY]  No player_repositories - inventory not persisted (YAML mode?)");
                 }
 
                 Ok(vec![Broadcast::Single(
@@ -933,7 +938,7 @@ fn process_buy_item(
                             let bytes = GamePacket::serialize(&pkt);
 
                             debug!(
-                                "[STORE/BUY] CoinStoreTransactionComplete (M9k 53-byte HACK) wire bytes ({} bytes): {}",
+                                "[STORE/BUY]  CoinStoreTransactionComplete (M9k 53-byte HACK) wire bytes ({} bytes): {}",
                                 bytes.len(),
                                 bytes.iter().map(|b| format!("{:02x}", b)).collect::<Vec<_>>().join(" ")
                             );
@@ -974,7 +979,7 @@ fn process_buy_item(
                         player_guid(sender),
                     );
                     debug!(
-                        "[STORE/BUY] Pushing MountList refresh ({} mounts) to player {} after mount buy",
+                        "[STORE/BUY]  Pushing MountList refresh ({} mounts) to player {} after mount buy",
                         owned_mounts.len(),
                         sender
                     );
@@ -1013,7 +1018,7 @@ fn process_buy_item(
                         game_server.pets(),
                     );
                     debug!(
-                        "[STORE/BUY] Pushing PetList refresh ({} pets) to player {} after pet buy",
+                        "[STORE/BUY]  Pushing PetList refresh ({} pets) to player {} after pet buy",
                         owned_pets.len(),
                         sender
                     );
@@ -1035,15 +1040,28 @@ fn process_buy_item(
         if let Ok(broadcasts) = &mut result {
             if grant_battle_class(player_guid(sender), profile_id, game_server) {
                 info!(
-                    "[STORE/BUY] Granted battle class {} to player {} (bought unlock SKU {})",
+                    "[STORE/BUY]  Granted battle class {} to player {} (bought unlock SKU {})",
                     profile_id, sender, item_id
                 );
                 let profiles_status =
                     build_owned_profiles_status_packet(player_guid(sender), game_server);
+                let mut grant_packets = vec![profiles_status];
+
+                if let Some(start_script) =
+                    crate::game_server::handlers::login::battle_class_start_script(profile_id)
+                {
+                    grant_packets.push(GamePacket::serialize(&TunneledPacket {
+                        unknown1: true,
+                        inner: ExecuteScriptWithStringParams {
+                            script_name: start_script.to_string(),
+                            params: vec![],
+                        },
+                    }));
+                }
                 if let Some(Broadcast::Single(_, packets)) = broadcasts.first_mut() {
-                    packets.push(profiles_status);
+                    packets.extend(grant_packets);
                 } else {
-                    broadcasts.push(Broadcast::Single(sender, vec![profiles_status]));
+                    broadcasts.push(Broadcast::Single(sender, grant_packets));
                 }
             }
         }
@@ -1055,6 +1073,73 @@ fn process_buy_item(
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
+
+static CARD_ASSAULT_PENDING_PURCHASES: LazyLock<Mutex<HashMap<u64, crate::database::repositories::card_assault::PurchasePackRequest>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub(crate) fn card_assault_purchase_pending(guid: u64) -> bool {
+    CARD_ASSAULT_PENDING_PURCHASES.lock().unwrap().contains_key(&guid)
+}
+
+fn process_buy_card_assault_pack(
+    game_server: &GameServer, sender: u32, item_id: u32, quantity: u32,
+) -> Result<Vec<Broadcast>, ProcessPacketError> {
+    use crate::database::repositories::{card_assault::PurchasePackRequest, MarketplaceTarget};
+    let reject = |message: &str| ProcessPacketError::new(ProcessPacketErrorType::ConstraintViolated, message.to_string());
+    if std::env::var("CWA_CARD_ASSAULT_ENABLED").as_deref() != Ok("1") {
+        return Err(reject("Card Assault purchases are not enabled"));
+    }
+    if !(1..=100).contains(&quantity) { return Err(reject("Invalid Card Assault pack quantity")); }
+    let listing = game_server.marketplace_listings().iter()
+        .find(|l| l.target == MarketplaceTarget::Item(item_id) && l.is_visible)
+        .ok_or_else(|| reject("Card Assault pack is not for sale"))?;
+    let price = listing.effective_price();
+    let total = price.checked_mul(quantity).ok_or_else(|| reject("Card Assault cost overflow"))?;
+    let repos = game_server.player_repositories().ok_or_else(|| reject("Card Assault requires persistence"))?;
+    game_server.lock_enforcer().read_characters(|_| CharacterLockRequest {
+        read_guids: vec![], write_guids: vec![player_guid(sender)],
+        character_consumer: |_, _, mut characters_write, _| {
+            let handle = characters_write.get_mut(&player_guid(sender)).ok_or_else(|| reject("Unknown Card Assault buyer"))?;
+            let CharacterType::Player(player) = &mut handle.stats.character_type else { return Err(reject("Invalid Card Assault buyer")); };
+            crate::card_assault::redemption::settle(sender, player, game_server)?;
+            let guid = player_guid(sender);
+            let request = {
+                let mut pending = CARD_ASSAULT_PENDING_PURCHASES.lock().unwrap();
+                if let Some(prior) = pending.get(&guid) {
+                    if prior.item_guid != item_id || prior.quantity != quantity {
+                        return Err(reject("Resolve the pending Card Assault purchase before buying another pack"));
+                    }
+                    prior.clone()
+                } else {
+                    if total > player.credits { return Err(reject("Insufficient credits for Card Assault packs")); }
+                    let request = PurchasePackRequest { purchase_id: uuid::Uuid::new_v4().to_string(),
+                        item_guid: item_id, quantity, expected_unit_price: price, expected_credits: player.credits };
+                    pending.insert(guid, request.clone());
+                    request
+                }
+            };
+            let result = crate::DB_RUNTIME.block_on(repos.card_assault.purchase(guid, &request));
+            let result = match result {
+                Ok(result) => result,
+                Err(e) => {
+
+                    if matches!(&e, crate::persistence::PersistenceError::Http {status, ..} if (400..500).contains(status)) {
+                        CARD_ASSAULT_PENDING_PURCHASES.lock().unwrap().remove(&guid);
+                    }
+                    return Err(reject(&format!("Card Assault purchase failed: {e}")));
+                }
+            };
+            player.credits = result.credits;
+            crate::card_assault::collection_changed(player_guid(sender));
+            CARD_ASSAULT_PENDING_PURCHASES.lock().unwrap().remove(&guid);
+
+            Ok(vec![Broadcast::Single(sender, vec![
+                GamePacket::serialize(&TunneledPacket { unknown1: true, inner: UpdateCredits { new_credits: result.credits } }),
+                build_coin_store_dismiss(item_id, quantity, item_id),
+            ])])
+        },
+    })
+}
 
 static SELECTED_ITEM_GROUP: LazyLock<Mutex<HashMap<u32, u32>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -1082,7 +1167,7 @@ pub fn process_set_buy_click(
 ) -> Result<Vec<Broadcast>, ProcessPacketError> {
     let Some(group_guid) = SELECTED_ITEM_GROUP.lock().unwrap().get(&sender).copied() else {
         debug!(
-            "[STORE/BUY] set Buy-Now click from {} but no item group is selected — ignoring",
+            "[STORE/BUY]  set Buy-Now click from {} but no item group is selected - ignoring",
             sender
         );
         return Ok(Vec::new());
@@ -1093,7 +1178,7 @@ pub fn process_set_buy_click(
         if let Some((g, when)) = last.get(&sender) {
             if *g == group_guid && when.elapsed() < Duration::from_secs(3) {
                 debug!(
-                    "[STORE/BUY] duplicate set Buy-Now for group {} from {} within debounce — ignoring",
+                    "[STORE/BUY]  duplicate set Buy-Now for group {} from {} within debounce - ignoring",
                     group_guid, sender
                 );
                 return Ok(Vec::new());
@@ -1104,14 +1189,14 @@ pub fn process_set_buy_click(
 
     let Some(group) = game_server.item_group_row_by_guid(group_guid) else {
         debug!(
-            "[STORE/BUY] set Buy-Now for group {} from {} — no matching item group definition, ignoring",
+            "[STORE/BUY]  set Buy-Now for group {} from {} - no matching item group definition, ignoring",
             group_guid, sender
         );
         return Ok(Vec::new());
     };
 
     debug!(
-        "[STORE/BUY] set Buy-Now: player {} buying item group {} ({} members)",
+        "[STORE/BUY]  set Buy-Now: player {} buying item group {} ({} members)",
         sender,
         group_guid,
         group.members.len()
@@ -1153,7 +1238,7 @@ pub(crate) fn process_buy_item_group(
         }
         let Some(definition) = game_server.items().get(&member.item_guid).cloned() else {
             debug!(
-                "[STORE/BUY] Item Set {} member {} has no ItemDefinition — skipping",
+                "[STORE/BUY]  Item Set {} member {} has no ItemDefinition - skipping",
                 group_guid, member.item_guid
             );
             continue;
@@ -1187,7 +1272,7 @@ pub(crate) fn process_buy_item_group(
     }
 
     debug!(
-        "[STORE/BUY] Item Set {} buy for sender {}: granting {} new piece(s) for {} credits",
+        "[STORE/BUY]  Item Set {} buy for sender {}: granting {} new piece(s) for {} credits",
         group_guid,
         sender,
         grants.len(),
@@ -1229,7 +1314,7 @@ pub(crate) fn process_buy_item_group(
                 player.credits -= total_cost;
                 let new_credits = player.credits;
                 debug!(
-                    "[STORE/BUY] Charged {} credits for Item Set {} ({} pieces) — new balance {}",
+                    "[STORE/BUY]  Charged {} credits for Item Set {} ({} pieces) - new balance {}",
                     total_cost,
                     group_guid,
                     grants.len(),
@@ -1257,12 +1342,12 @@ pub(crate) fn process_buy_item_group(
                                 .await
                             {
                                 debug!(
-                                    "[STORE/BUY] DB INSERT (set member {}) failed for player {}: {}",
+                                    "[STORE/BUY] Inventory update for set member {} failed for player {}: {}",
                                     grant.item_id, sender, e
                                 );
                             } else {
                                 debug!(
-                                    "[STORE/BUY] Inserted set member {} x {} into PlayerInventory for player {}",
+                                    "[STORE/BUY] Added set member {} x {} to inventory for player {}",
                                     grant.item_id, grant.quantity, sender
                                 );
                             }

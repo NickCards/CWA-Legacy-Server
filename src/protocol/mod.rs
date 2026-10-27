@@ -18,6 +18,9 @@ mod reliable_data_ops;
 mod serialize;
 
 pub const MAX_BUFFER_SIZE: BufferSize = 512;
+fn negotiated_buffer_size(requested: BufferSize) -> Option<BufferSize> {
+    (requested >= 21).then_some(requested.min(MAX_BUFFER_SIZE))
+}
 pub const PROTOCOL: &str = "GAME_503\0";
 pub const PROTOCOL_VERSION: ProtocolVersion = 3;
 
@@ -377,8 +380,13 @@ impl Channel {
             return;
         }
 
-        let packets =
-            fragment_data(self.buffer_size, &self.session, data).expect("Unable to fragment data");
+        let packets = match fragment_data(self.buffer_size, &self.session, data) {
+            Ok(packets) => packets,
+            Err(_) => {
+                let _ = self.disconnect(DisconnectReason::CorruptPacket);
+                return;
+            }
+        };
 
         for packet in packets {
             let sequence = self.next_server_sequence();
@@ -576,7 +584,12 @@ impl Channel {
         buffer_size: BufferSize,
         server_options: &ServerOptions,
     ) {
-        if protocol != PROTOCOL || protocol_version != PROTOCOL_VERSION {
+        let Some(buffer_size) = negotiated_buffer_size(buffer_size) else {
+            let _ = self.disconnect(DisconnectReason::ProtocolMismatch);
+            return;
+        };
+        if protocol != PROTOCOL || protocol_version != PROTOCOL_VERSION
+            || !(1..=4).contains(&server_options.crc_length) {
             info!(
                 "Protocol mismatch on client {}: protocol={:x?}, version={}",
                 self.addr,
@@ -694,5 +707,17 @@ impl Channel {
             self.time_until_resend = self.last_round_trip_times[self.selected_round_trip_index]
                 .min(self.max_time_until_resend);
         }
+    }
+}
+
+#[cfg(test)]
+mod session_buffer_security_tests {
+    use super::*;
+    #[test]
+    fn client_buffer_cannot_underflow_framing_or_exceed_server_datagram_size() {
+        for small in 0..21 { assert!(negotiated_buffer_size(small).is_none()); }
+        assert_eq!(negotiated_buffer_size(21), Some(21));
+        assert_eq!(negotiated_buffer_size(512), Some(512));
+        assert_eq!(negotiated_buffer_size(u32::MAX), Some(512));
     }
 }

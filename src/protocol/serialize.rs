@@ -425,7 +425,7 @@ fn add_session_packets(
 }
 
 pub fn max_fragment_data_size(buffer_size: BufferSize, session: &Session) -> u32 {
-    buffer_size - header_size(session) - size_of::<u16>() as u32 - footer_size(session)
+    buffer_size.saturating_sub(header_size(session) + size_of::<u16>() as u32 + footer_size(session))
 }
 
 pub fn serialize_packets(

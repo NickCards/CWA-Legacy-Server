@@ -4,6 +4,17 @@ use crate::persistence::config::PersistenceConfig;
 use crate::persistence::error::PersistenceError;
 use crate::ConfigError;
 
+fn http_client(timeout: std::time::Duration) -> Result<reqwest::Client, ConfigError> {
+    reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(std::time::Duration::from_secs(2))
+        .timeout(timeout)
+        .pool_max_idle_per_host(16)
+        .build()
+        .map_err(|_| ConfigError::ParseError("Failed to build persistence HTTP client".into()))
+}
+
 #[derive(Clone)]
 pub struct ApiClient {
     http: reqwest::Client,
@@ -13,9 +24,15 @@ pub struct ApiClient {
 
 impl ApiClient {
     pub fn new(cfg: &PersistenceConfig) -> Result<Self, ConfigError> {
-        let http = reqwest::Client::builder()
-            .build()
-            .map_err(|e| ConfigError::ParseError(format!("failed to build HTTP client: {e}")))?;
+        let origin = reqwest::Url::parse(&cfg.base_url)
+            .map_err(|_| ConfigError::ParseError("Invalid persistence origin".into()))?;
+        if !matches!(origin.scheme(), "http" | "https") || origin.host_str().is_none()
+            || !origin.username().is_empty() || origin.password().is_some()
+            || origin.query().is_some() || origin.fragment().is_some() || origin.path() != "/"
+        {
+            return Err(ConfigError::ParseError("Invalid persistence origin".into()));
+        }
+        let http = http_client(std::time::Duration::from_secs(15))?;
         Ok(Self {
             http,
             base_url: cfg.base_url.trim_end_matches('/').to_string(),
@@ -150,7 +167,13 @@ impl ApiClient {
 }
 
 fn map_reqwest_err(e: reqwest::Error) -> PersistenceError {
-    PersistenceError::api(format!("cwa-legacy-api request failed: {e}"))
+    PersistenceError::api(if e.is_timeout() {
+        "Persistence request timed out"
+    } else if e.is_decode() {
+        "Persistence response could not be decoded"
+    } else {
+        "Persistence request failed"
+    })
 }
 
 async fn ensure_success(resp: reqwest::Response) -> Result<reqwest::Response, PersistenceError> {
@@ -158,8 +181,58 @@ async fn ensure_success(resp: reqwest::Response) -> Result<reqwest::Response, Pe
     if status.is_success() {
         return Ok(resp);
     }
-    let body = resp.text().await.unwrap_or_default();
-    Err(PersistenceError::api(format!(
-        "cwa-legacy-api returned {status}: {body}"
-    )))
+    Err(PersistenceError::Http {
+        status: status.as_u16(),
+        message: "Request rejected by persistence service".into(),
+    })
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+    use axum::{routing::get, Router};
+    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+
+    #[tokio::test]
+    async fn redirect_is_not_followed_and_error_body_is_not_exposed() {
+        let hits = Arc::new(AtomicUsize::new(0));
+        let downstream = hits.clone();
+        let app = Router::new()
+            .route("/redirect", get(|| async { axum::response::Redirect::temporary("/secret") }))
+            .route("/secret", get(move || { let hits = downstream.clone(); async move {
+                hits.fetch_add(1, Ordering::SeqCst); "private upstream details"
+            }}))
+            .route("/rejected", get(|| async { (axum::http::StatusCode::CONFLICT, "private upstream details") }));
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let client = ApiClient::new(&PersistenceConfig {
+            base_url: format!("http://{}", listener.local_addr().unwrap()),
+            token: uuid::Uuid::new_v4().to_string(),
+        }).unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        for path in ["/redirect", "/rejected"] {
+            let error = client.get_opt::<serde_json::Value>(path).await.unwrap_err();
+            assert!(!error.to_string().contains("private upstream details"));
+            assert!(matches!(error, PersistenceError::Http { status: 307 | 409, .. }));
+        }
+        assert_eq!(hits.load(Ordering::SeqCst), 0);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn stalled_upstream_is_bounded_and_does_not_expose_ticket() {
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (_stream, _) = listener.accept().await.unwrap();
+            std::future::pending::<()>().await;
+        });
+        let client = http_client(std::time::Duration::from_millis(100)).unwrap();
+        let error = client.get(format!("http://{address}/session"))
+            .query(&[("ticket", "synthetic-sensitive-fixture")]).send().await.unwrap_err();
+        assert!(error.is_timeout());
+        let message = map_reqwest_err(error).to_string();
+        assert!(!message.contains("synthetic-sensitive-fixture"));
+        assert!(!message.contains(&address.to_string()));
+        server.abort();
+    }
 }

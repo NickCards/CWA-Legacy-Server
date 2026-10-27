@@ -24,26 +24,23 @@ impl SessionValidator {
         client_info: ClientInfo,
         player_guid: u64,
     ) -> Result<ValidatedSession, AuthError> {
-        crate::debug!("REGISTER_CLIENT called:");
+        crate::debug!(" REGISTER_CLIENT called:");
         crate::debug!("   - Sender: {}", sender);
         crate::debug!("   - Player GUID: {}", player_guid);
-        crate::debug!("   - CAS Session ID: {}", client_info.cas_session_id);
-        crate::debug!("   - Ticket: {}", client_info.ticket);
 
         let session_data = self
             .auth_handler
             .create_session(client_info.clone(), player_guid)?;
 
-        crate::debug!("Created session data:");
+        crate::debug!(" Created session data:");
         crate::debug!("   - Session Player GUID: {}", session_data.player_guid);
-        crate::debug!("   - Session CAS ID: {}", session_data.cas_session_id);
         crate::debug!("   - Session valid: {}", session_data.is_valid);
 
         let mut client_sessions = self.client_sessions.write().unwrap();
         client_sessions.insert(sender, client_info.clone());
         drop(client_sessions);
 
-        crate::debug!("Stored client session for sender {}", sender);
+        crate::debug!(" Stored client session for sender {}", sender);
 
         Ok(ValidatedSession {
             session_data,
@@ -52,13 +49,13 @@ impl SessionValidator {
     }
 
     pub fn validate_client_session(&self, sender: u32) -> Result<ValidatedSession, AuthError> {
-        crate::debug!("VALIDATE_CLIENT_SESSION called for sender: {}", sender);
+        crate::debug!(" VALIDATE_CLIENT_SESSION called for sender: {}", sender);
 
         let client_sessions = self.client_sessions.read().unwrap();
         let client_info = client_sessions
             .get(&sender)
             .ok_or_else(|| {
-                crate::debug!("Client not registered for sender: {}", sender);
+                crate::debug!(" Client not registered for sender: {}", sender);
                 crate::debug!(
                     "   - Registered senders: {:?}",
                     client_sessions.keys().collect::<Vec<_>>()
@@ -68,22 +65,21 @@ impl SessionValidator {
             .clone();
         drop(client_sessions);
 
-        crate::debug!("Found client info for sender {}:", sender);
-        crate::debug!("   - CAS Session ID: {}", client_info.cas_session_id);
+        crate::debug!(" Found client info for sender {}:", sender);
 
         let session_data = self
             .auth_handler
             .validate_session(&client_info.cas_session_id)
             .map_err(|e| {
                 crate::debug!(
-                    "Session validation failed for CAS ID {}: {:?}",
-                    client_info.cas_session_id,
+                    "Session validation failed for sender {}: {:?}",
+                    sender,
                     e
                 );
                 e
             })?;
 
-        crate::debug!("Session validated for sender {}:", sender);
+        crate::debug!(" Session validated for sender {}:", sender);
         crate::debug!("   - Session Player GUID: {}", session_data.player_guid);
         crate::debug!("   - Session valid: {}", session_data.is_valid);
 
@@ -134,28 +130,24 @@ impl SessionValidator {
         sender: u32,
         target_player_guid: u64,
     ) -> Result<(ValidatedSession, bool), AuthError> {
-        crate::debug!("PROFILE VALIDATION DEBUG:");
+        crate::debug!(" PROFILE VALIDATION DEBUG:");
         crate::debug!("   - Sender: {}", sender);
         crate::debug!("   - Target Player GUID: {}", target_player_guid);
 
         let validated_session = self.validate_client_session(sender).map_err(|e| {
-            crate::debug!("Session validation failed: {:?}", e);
+            crate::debug!(" Session validation failed: {:?}", e);
             AuthError::InvalidSession
         })?;
 
-        crate::debug!("Session validated successfully:");
+        crate::debug!(" Session validated successfully:");
         crate::debug!(
             "   - Session Player GUID: {}",
             validated_session.session_data.player_guid
         );
-        crate::debug!(
-            "   - Session CAS ID: {}",
-            validated_session.session_data.cas_session_id
-        );
 
         let is_own_profile = validated_session.session_data.player_guid == target_player_guid;
         crate::debug!(
-            "Profile ownership check: is_own_profile = {} ({} == {})",
+            " Profile ownership check: is_own_profile = {} ({} == {})",
             is_own_profile,
             validated_session.session_data.player_guid,
             target_player_guid
@@ -198,6 +190,16 @@ impl SessionValidator {
         }
     }
 
+    pub fn ticket_snapshot(&self) -> Vec<(u32, String)> {
+        self.client_sessions.read().unwrap().iter()
+            .map(|(sender, info)| (*sender, info.ticket.clone())).collect()
+    }
+
+    pub fn matches_ticket(&self, sender: u32, ticket: &str) -> bool {
+        self.client_sessions.read().unwrap().get(&sender)
+            .is_some_and(|info| info.ticket == ticket)
+    }
+
     pub fn cleanup_expired_sessions(&self) {
         self.auth_handler.cleanup_expired_sessions();
     }
@@ -216,14 +218,14 @@ impl SessionValidator {
         target_player_guid: u64,
         profile_packet: &mut MySocialProfileSchemaPacket,
     ) -> Result<(), AuthError> {
-        crate::debug!("SET_PROFILE_EDITABILITY called:");
+        crate::debug!(" SET_PROFILE_EDITABILITY called:");
         crate::debug!("   - Sender: {}", sender);
         crate::debug!("   - Target Player GUID: {}", target_player_guid);
 
         let (validated_session, is_own_profile) =
             self.validate_profile_view_permissions(sender, target_player_guid)?;
 
-        crate::debug!("Session validation results:");
+        crate::debug!(" Session validation results:");
         crate::debug!("   - is_own_profile: {}", is_own_profile);
         crate::debug!(
             "   - can_edit_profile: {}",
@@ -234,7 +236,7 @@ impl SessionValidator {
             is_own_profile && validated_session.can_edit_profile(target_player_guid);
 
         crate::debug!(
-            "FINAL RESULT: Set profile editability for sender {} viewing player {}: editable={}",
+            " FINAL RESULT: Set profile editability for sender {} viewing player {}: editable={}",
             sender,
             target_player_guid,
             profile_packet.is_editable

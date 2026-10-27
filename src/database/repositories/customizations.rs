@@ -24,7 +24,7 @@ fn parse_customization_slot(slot_str: &str) -> CustomizationSlot {
         "BodyModel" => CustomizationSlot::BodyModel,
         _ => {
             crate::debug!(
-                "[CUSTOMIZATION] Unknown customization_slot: '{}'",
+                "[CUSTOMIZATION]  Unknown customization_slot: '{}'",
                 slot_str
             );
             CustomizationSlot::None

@@ -328,11 +328,16 @@ async fn try_start(
     let crc_map = prepare_asset_cache(assets_path, &assets_cache_path, &manifests).await?;
 
     let listener = TcpListener::bind(format!("{}:{}", bind_ip, port)).await?;
-    let app: Router<()> = Router::new()
-        .route("/assets/*asset", get(asset_handler))
-        .with_state((Arc::new(assets_cache_path), Arc::new(crc_map)));
+    let app = asset_router(assets_cache_path, crc_map);
 
     Ok(serve(listener, app).await?)
+}
+
+fn asset_router(assets_cache_path: PathBuf, crc_map: CrcMap) -> Router {
+
+    Router::new()
+        .route("/assets/*asset", get(asset_handler))
+        .with_state((Arc::new(assets_cache_path), Arc::new(crc_map)))
 }
 
 pub async fn start(
@@ -345,4 +350,30 @@ pub async fn start(
     try_start(bind_ip, port, config_dir, assets_path, assets_cache_path)
         .await
         .expect("Unable to start HTTP server");
+}
+
+#[cfg(test)]
+mod local_client_policy_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn original_tcg_download_routes_are_not_exposed() {
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let app = asset_router(PathBuf::new(), CrcMap::new());
+        let task = tokio::spawn(async move { serve(listener, app).await.unwrap() });
+        let client = reqwest::Client::new();
+        for path in [
+            "/patch/clonewarstcg/live/client/CloneWarsTCG.dll",
+            "/patch/clonewarstcg/live/client/123/CloneWarsTCG.dll.z_123",
+            "/patch/clonewarstcg/live/client/AssetsTcgW_000.pack",
+            "/patch/clonewarstcg/live/client/manifest.txt.z",
+            "/patch/clonewarstcg/live/assets/manifest.crc",
+            "/tcg/assets/cards/example.jpg",
+        ] {
+            let response = client.get(format!("http://{address}{path}")).send().await.unwrap();
+            assert_eq!(response.status(), 404, "unexpected content route: {path}");
+        }
+        task.abort();
+    }
 }

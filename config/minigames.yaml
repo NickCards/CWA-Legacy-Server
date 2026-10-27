@@ -1,19 +1,1053 @@
 ---
 daily_reset_utc_offset_seconds: -28800
 categories:
-  # Popular
+
   - guid: 1
     name_id: 51596
     icon_id: 5808
     sort_order: 1
-    portal_entries: []
-  # Action
+    portal_entries:
+      -
+        guid: 17
+        name_id: 51730
+        description_id: 0
+        members_only: false
+        is_flash: false
+        is_active: true
+        param1: 0
+
+        icon_id: 5879
+        background_icon_id: 5955
+        is_popular: true
+        is_game_of_day: false
+        sort_order: 10
+        tutorial_swf: ''
+        stage_group:
+
+          guid: 117
+          name_id: 51730
+          description_id: 0
+          icon_id: 5941
+          stage_icon_id: 5941
+          stage_select_map_name: CardAssaultPortal
+          members_only: false
+          require_previous_completed: false
+          stages:
+            - !StageGroup
+              guid: 116
+              name_id: 51940
+              description_id: 0
+              icon_id: 5928
+              stage_icon_id: 5928
+              stage_select_map_name: CardAssaultSeries1
+              members_only: false
+              require_previous_completed: false
+              short_name: sp
+              stages:
+                - !Stage
+
+                  guid: 4001
+                  enabled: true
+                  name_id: 51869
+                  description_id: 51870
+                  stage_icon_id: 5896
+                  start_screen_icon_id: 5896
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: false
+                  link_name: stage
+                  short_name: stage01
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4002
+                  enabled: true
+                  name_id: 51871
+                  description_id: 51872
+                  stage_icon_id: 5897
+                  start_screen_icon_id: 5897
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage02
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4003
+                  enabled: true
+                  name_id: 51873
+                  description_id: 51874
+                  stage_icon_id: 5898
+                  start_screen_icon_id: 5898
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage03
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4004
+                  enabled: true
+                  name_id: 51875
+                  description_id: 51876
+                  stage_icon_id: 5899
+                  start_screen_icon_id: 5899
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage04
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4005
+                  enabled: true
+                  name_id: 51877
+                  description_id: 51878
+                  stage_icon_id: 5900
+                  start_screen_icon_id: 5900
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage05
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4006
+                  enabled: true
+                  name_id: 51879
+                  description_id: 51880
+                  stage_icon_id: 5901
+                  start_screen_icon_id: 5901
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage06
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4007
+                  enabled: true
+                  name_id: 51881
+                  description_id: 51882
+                  stage_icon_id: 5902
+                  start_screen_icon_id: 5902
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage07
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4008
+                  enabled: true
+                  name_id: 51883
+                  description_id: 51884
+                  stage_icon_id: 5903
+                  start_screen_icon_id: 5903
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage08
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4009
+                  enabled: true
+                  name_id: 51885
+                  description_id: 51886
+                  stage_icon_id: 5904
+                  start_screen_icon_id: 5904
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage09
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4010
+                  enabled: true
+                  name_id: 51887
+                  description_id: 51888
+                  stage_icon_id: 5905
+                  start_screen_icon_id: 5905
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage10
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4011
+                  enabled: true
+                  name_id: 51889
+                  description_id: 51890
+                  stage_icon_id: 5906
+                  start_screen_icon_id: 5906
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage11
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4012
+                  enabled: true
+                  name_id: 51891
+                  description_id: 51892
+                  stage_icon_id: 5907
+                  start_screen_icon_id: 5907
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage12
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4013
+                  enabled: true
+                  name_id: 51893
+                  description_id: 51894
+                  stage_icon_id: 5908
+                  start_screen_icon_id: 5908
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage13
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4014
+                  enabled: true
+                  name_id: 51895
+                  description_id: 51896
+                  stage_icon_id: 5909
+                  start_screen_icon_id: 5909
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage14
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4015
+                  enabled: true
+                  name_id: 51897
+                  description_id: 51898
+                  stage_icon_id: 5910
+                  start_screen_icon_id: 5910
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage15
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4016
+                  enabled: true
+                  name_id: 51899
+                  description_id: 51900
+                  stage_icon_id: 5911
+                  start_screen_icon_id: 5911
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage16
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4017
+                  enabled: true
+                  name_id: 51901
+                  description_id: 51902
+                  stage_icon_id: 5912
+                  start_screen_icon_id: 5912
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage17
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4018
+                  enabled: true
+                  name_id: 51903
+                  description_id: 51904
+                  stage_icon_id: 5913
+                  start_screen_icon_id: 5913
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage18
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4019
+                  enabled: true
+                  name_id: 51905
+                  description_id: 51906
+                  stage_icon_id: 5914
+                  start_screen_icon_id: 5914
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage19
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4020
+                  enabled: true
+                  name_id: 51907
+                  description_id: 51908
+                  stage_icon_id: 5915
+                  start_screen_icon_id: 5915
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage20
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4021
+                  enabled: true
+                  name_id: 51909
+                  description_id: 51910
+                  stage_icon_id: 5916
+                  start_screen_icon_id: 5916
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage21
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4022
+                  enabled: true
+                  name_id: 51911
+                  description_id: 51912
+                  stage_icon_id: 5917
+                  start_screen_icon_id: 5917
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage22
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4023
+                  enabled: true
+                  name_id: 51913
+                  description_id: 51914
+                  stage_icon_id: 5918
+                  start_screen_icon_id: 5918
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage23
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4024
+                  enabled: true
+                  name_id: 51915
+                  description_id: 51916
+                  stage_icon_id: 5919
+                  start_screen_icon_id: 5919
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage24
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4025
+                  enabled: true
+                  name_id: 51917
+                  description_id: 51918
+                  stage_icon_id: 5920
+                  start_screen_icon_id: 5920
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage25
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4026
+                  enabled: true
+                  name_id: 51919
+                  description_id: 51920
+                  stage_icon_id: 5921
+                  start_screen_icon_id: 5921
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage26
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4027
+                  enabled: true
+                  name_id: 51921
+                  description_id: 51922
+                  stage_icon_id: 5922
+                  start_screen_icon_id: 5922
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage27
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4028
+                  enabled: true
+                  name_id: 51923
+                  description_id: 51924
+                  stage_icon_id: 5923
+                  start_screen_icon_id: 5923
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage28
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4029
+                  enabled: true
+                  name_id: 51925
+                  description_id: 51926
+                  stage_icon_id: 5924
+                  start_screen_icon_id: 5924
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage29
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4030
+                  enabled: true
+                  name_id: 51927
+                  description_id: 51928
+                  stage_icon_id: 5925
+                  start_screen_icon_id: 5925
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage30
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4031
+                  enabled: true
+                  name_id: 51929
+                  description_id: 51930
+                  stage_icon_id: 5926
+                  start_screen_icon_id: 5926
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage31
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+
+                  guid: 4032
+                  enabled: true
+                  name_id: 51931
+                  description_id: 51932
+                  stage_icon_id: 5927
+                  start_screen_icon_id: 5927
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage32
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+            - !Stage
+
+              guid: 4000
+              name_id: 51941
+              description_id: 0
+              stage_icon_id: 5929
+              start_screen_icon_id: 5955
+              min_players: 1
+              max_players: 1
+              difficulty: 1
+              members_only: false
+              require_previous_completed: false
+              link_name: stage
+              short_name: mp
+              minigame_type: !CardAssault
+              zone_template_guid: 200
+              score_to_credits_expression: '0'
+
+            - !StageGroup
+              guid: 126
+              name_id: 53812
+              description_id: 0
+              icon_id: 5928
+              stage_icon_id: 5928
+              stage_select_map_name: CardAssaultSeries2
+              members_only: false
+              require_previous_completed: false
+              short_name: sp2
+              stages:
+                - !Stage
+                  guid: 4040
+                  enabled: true
+                  name_id: 53771
+                  description_id: 53791
+                  stage_icon_id: 6356
+                  start_screen_icon_id: 6356
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: false
+                  link_name: stage
+                  short_name: stage01
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4041
+                  enabled: true
+                  name_id: 53772
+                  description_id: 53792
+                  stage_icon_id: 6357
+                  start_screen_icon_id: 6357
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage02
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4042
+                  enabled: true
+                  name_id: 53773
+                  description_id: 53793
+                  stage_icon_id: 6358
+                  start_screen_icon_id: 6358
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage03
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4043
+                  enabled: true
+                  name_id: 53774
+                  description_id: 53794
+                  stage_icon_id: 6359
+                  start_screen_icon_id: 6359
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage04
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4056
+                  enabled: true
+                  name_id: 53775
+                  description_id: 53795
+                  stage_icon_id: 6372
+                  start_screen_icon_id: 6372
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage05
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4057
+                  enabled: true
+                  name_id: 53776
+                  description_id: 53796
+                  stage_icon_id: 6373
+                  start_screen_icon_id: 6373
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage06
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4058
+                  enabled: true
+                  name_id: 53777
+                  description_id: 53797
+                  stage_icon_id: 6374
+                  start_screen_icon_id: 6374
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage07
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4048
+                  enabled: true
+                  name_id: 53778
+                  description_id: 53798
+                  stage_icon_id: 6364
+                  start_screen_icon_id: 6364
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage08
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4049
+                  enabled: true
+                  name_id: 53779
+                  description_id: 53799
+                  stage_icon_id: 6365
+                  start_screen_icon_id: 6365
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage09
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4050
+                  enabled: true
+                  name_id: 53780
+                  description_id: 53800
+                  stage_icon_id: 6366
+                  start_screen_icon_id: 6366
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage10
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4044
+                  enabled: true
+                  name_id: 53781
+                  description_id: 53801
+                  stage_icon_id: 6360
+                  start_screen_icon_id: 6360
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage11
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4045
+                  enabled: true
+                  name_id: 53782
+                  description_id: 53802
+                  stage_icon_id: 6361
+                  start_screen_icon_id: 6361
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage12
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4046
+                  enabled: true
+                  name_id: 53783
+                  description_id: 53803
+                  stage_icon_id: 6362
+                  start_screen_icon_id: 6362
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage13
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4047
+                  enabled: true
+                  name_id: 53784
+                  description_id: 53804
+                  stage_icon_id: 6363
+                  start_screen_icon_id: 6363
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage14
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4051
+                  enabled: true
+                  name_id: 53785
+                  description_id: 53805
+                  stage_icon_id: 6367
+                  start_screen_icon_id: 6367
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage15
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4052
+                  enabled: true
+                  name_id: 53786
+                  description_id: 53806
+                  stage_icon_id: 6368
+                  start_screen_icon_id: 6368
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage16
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4053
+                  enabled: true
+                  name_id: 53787
+                  description_id: 53807
+                  stage_icon_id: 6369
+                  start_screen_icon_id: 6369
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage17
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4054
+                  enabled: true
+                  name_id: 53788
+                  description_id: 53808
+                  stage_icon_id: 6370
+                  start_screen_icon_id: 6370
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage18
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4055
+                  enabled: true
+                  name_id: 53789
+                  description_id: 53809
+                  stage_icon_id: 6371
+                  start_screen_icon_id: 6371
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage19
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+                - !Stage
+                  guid: 4059
+                  enabled: true
+                  name_id: 53790
+                  description_id: 53810
+                  stage_icon_id: 6375
+                  start_screen_icon_id: 6375
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  members_only: false
+                  require_previous_completed: true
+                  link_name: stage
+                  short_name: stage20
+                  minigame_type: !CardAssault
+                  zone_template_guid: 200
+                  score_to_credits_expression: '0'
+                  score_to_battle_class_xp_expression: '0'
+
   - guid: 2
     name_id: 51597
     icon_id: 5805
     sort_order: 2
     portal_entries:
-      - comment: Battle of Umbara - Bunker Grek (in-world combat portal at the dome + PLAY GAMES entry)
+      -
         guid: 1016
         name_id: 50867
         description_id: 50782
@@ -225,7 +1259,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 168
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31023
                       name_id: &saber_duel_memory_name_id 9379
                       description_id: &saber_duel_memory_description_id 9380
@@ -264,7 +1298,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 168
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31024
                       name_id: &saber_duel_10_key_name_id 9382
                       description_id: &saber_duel_10_key_description_id 9381
@@ -303,7 +1337,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 168
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31025
                       name_id: &saber_duel_accuracy_name_id 9365
                       description_id: &saber_duel_accuracy_description_id 9366
@@ -402,7 +1436,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 117.5
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31026
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -441,7 +1475,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 117.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31027
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -480,7 +1514,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 117.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31028
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -579,7 +1613,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 115.5
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31029
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -618,7 +1652,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 115.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31030
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -657,7 +1691,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 115.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31031
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -756,7 +1790,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 107
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31032
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -795,7 +1829,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 107
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31033
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -834,7 +1868,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 107
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31034
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -933,7 +1967,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 114.5
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31035
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -972,7 +2006,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 114.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31036
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -1011,7 +2045,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 114.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31037
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -1114,7 +2148,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 138
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31038
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -1153,7 +2187,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 138
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31039
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -1192,7 +2226,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 138
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31040
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -1291,7 +2325,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 125
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31041
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -1330,7 +2364,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 125
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31042
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -1369,7 +2403,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 125
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31043
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -1468,7 +2502,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 108
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31044
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -1507,7 +2541,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 108
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31045
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -1546,7 +2580,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 108
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31046
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -1645,7 +2679,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 133
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31047
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -1684,7 +2718,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 133
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31048
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -1723,7 +2757,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 133
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31049
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -1822,7 +2856,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 146.5
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31050
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -1861,7 +2895,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 146.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31051
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -1900,7 +2934,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 146.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31052
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -1999,7 +3033,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 107.25
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31053
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -2038,7 +3072,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 107.25
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31054
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -2077,7 +3111,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 107.25
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31055
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -2176,7 +3210,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 109
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31056
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -2215,7 +3249,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 109
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31057
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -2254,7 +3288,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 109
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31058
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -2353,7 +3387,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 111
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31059
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -2392,7 +3426,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 111
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31060
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -2431,7 +3465,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 111
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31061
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -2530,7 +3564,7 @@ categories:
                   zone_template_guid: 202
                   score_to_credits_expression: x / 89.75
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31062
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -2569,7 +3603,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 89.75
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31063
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -2608,7 +3642,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 202
                       score_to_credits_expression: x / 89.75
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31064
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -2708,7 +3742,7 @@ categories:
                   zone_template_guid: 204
                   score_to_credits_expression: x / 93
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31065
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -2747,7 +3781,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 204
                       score_to_credits_expression: x / 93
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31066
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -2786,7 +3820,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 204
                       score_to_credits_expression: x / 93
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31067
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -2894,7 +3928,7 @@ categories:
                   zone_template_guid: 205
                   score_to_credits_expression: x / 108.5
                   challenges:
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31068
                       name_id: *saber_duel_memory_name_id
                       description_id: *saber_duel_memory_description_id
@@ -2933,7 +3967,7 @@ categories:
                         challenge: Memory
                       zone_template_guid: 205
                       score_to_credits_expression: x / 108.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31069
                       name_id: *saber_duel_10_key_name_id
                       description_id: *saber_duel_10_key_description_id
@@ -2972,7 +4006,7 @@ categories:
                         challenge: Victory
                       zone_template_guid: 205
                       score_to_credits_expression: x / 108.5
-                    # Use base level's credit ratio as a placeholder
+
                     - guid: 31070
                       name_id: *saber_duel_accuracy_name_id
                       description_id: *saber_duel_accuracy_description_id
@@ -4054,6 +5088,88 @@ categories:
                     force_powers: *saber_duel_force_power_definitions
                   zone_template_guid: 213
                   score_to_credits_expression: x / 122.5
+            - !StageGroup
+              guid: 123
+              name_id: 33128
+              description_id: 6394
+              icon_id: 2734
+              stage_icon_id: 2734
+              members_only: false
+              require_previous_completed: false
+              stage_select_map_name: darksideDuel
+              stages:
+                - !Stage
+                  guid: 32015
+                  active_month_utc: 10
+                  name_id: 32962
+                  description_id: 32963
+                  stage_icon_id: 2727
+                  start_screen_icon_id: 6193
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 3
+                  start_sound_id: 4448
+                  members_only: false
+                  require_previous_completed: false
+                  link_name: stage
+                  short_name: lddooku
+                  minigame_type:
+                    !SaberDuel
+                    camera_rot: 0.0
+                    rounds_to_win: *saber_duel_rounds_to_win
+                    points_to_win_round: 8
+                    keys_per_basic_bout: 4
+                    keys_per_special_bout: 6
+                    first_special_bout: 3
+                    special_bout_interval: 4
+                    points_per_basic_bout: *saber_duel_points_per_basic_bout
+                    points_per_special_bout: *saber_duel_points_per_special_bout
+                    bout_max_millis: *saber_duel_bout_max_millis
+                    tie_interval_millis: *saber_duel_tie_interval_millis
+                    basic_bout_animations: *saber_duel_basic_bout_animations
+                    special_bout_animations: *saber_duel_special_bout_animations
+                    establishing_animation_id: *saber_duel_establishing_animation_id
+                    camera_entrance_animation_id: *saber_duel_camera_entrance_animation_id
+                    ai:
+                      name_id: 32942
+                      model_id: 2567
+                      primary_saber:
+
+                        hilt_item_guid: 70025
+                        shape_item_guid: 50008
+                        color_item_guid: 60003
+                      entrance_animation_id: 6217
+                      entrance_sound_id: 6141
+                      round_won_sound_id: 6143
+                      round_lost_sound_id: 6142
+                      game_won_sound_id: 6143
+                      game_lost_sound_id: 6142
+                      min_millis_per_key: 400
+                      max_millis_per_key: 1100
+                      mistake_probability: *saber_duel_medium_mistake_probability
+                      right_to_left_ai_mistake_probability_added: *saber_duel_fp_mistake_prob
+                      opposite_ai_mistake_probability_added: *saber_duel_fp_mistake_prob
+                      force_power_probability: *saber_duel_medium_force_power_probability
+                      force_powers: *saber_duel_ai_force_powers
+                      force_power_delay_millis: *saber_duel_force_power_delay_millis
+                    score_penalty_per_second: *saber_duel_medium_score_penalty_per_second
+                    max_time_score_bonus: *saber_duel_max_time_score_bonus
+                    score_penalty_per_accuracy_pct: *saber_duel_score_penalty_per_accuracy_pct
+                    max_accuracy_score_bonus: *saber_duel_max_accuracy_score_bonus
+                    score_per_win_streak: *saber_duel_score_per_win_streak
+                    score_per_point: *saber_duel_score_per_point
+                    score_per_margin_of_victory: *saber_duel_score_per_margin_of_victory
+                    game_win_bonus_score: *saber_duel_game_win_bonus_score
+                    no_bouts_lost_bonus_score: *saber_duel_no_bouts_lost_bonus_score
+                    default_primary_saber: *saber_duel_default_primary_saber
+                    max_force_points: *saber_duel_max_force_points
+                    force_power_selection_millis: *saber_duel_force_power_selection_millis
+                    force_points_per_bout_won: *saber_duel_force_points_per_bout_won
+                    force_points_per_bout_tied: *saber_duel_force_points_per_bout_tied
+                    force_points_per_bout_lost: *saber_duel_force_points_per_bout_lost
+                    force_powers: *saber_duel_force_power_definitions
+                  zone_template_guid: 214
+                  score_to_credits_expression: x / 122.5
       - guid: 9000
         name_id: 45187
         description_id: 45193
@@ -4845,6 +5961,36 @@ categories:
                 game_swf_name: r2.swf
               zone_template_guid: 200
               score_to_credits_expression: x / 20
+            - !StageGroup
+              guid: 69
+              name_id: 12200
+              description_id: 11921
+              icon_id: 538
+              stage_icon_id: 538
+              members_only: false
+              require_previous_completed: false
+              stage_select_map_name: r2
+              stages:
+                - !Stage
+                  guid: 12031
+                  active_month_utc: 10
+                  name_id: 19202
+                  description_id: 11921
+                  stage_icon_id: 2355
+                  start_screen_icon_id: 2356
+                  min_players: 1
+                  max_players: 1
+                  difficulty: 1
+                  start_sound_id: 4462
+                  members_only: false
+                  require_previous_completed: false
+                  link_name: stage
+                  short_name: stage01
+                  minigame_type:
+                    !Flash
+                    game_swf_name: r2halloween.swf
+                  zone_template_guid: 200
+                  score_to_credits_expression: x / 6.62
       - guid: 13000
         name_id: 14051
         description_id: 14964
@@ -5003,7 +6149,7 @@ categories:
                 game_swf_name: AquaticAssault.swf
               zone_template_guid: 200
               score_to_credits_expression: x / 168
-      # Medium and Hard currently use Easy's ratio as a placeholder
+
       - guid: 11
         name_id: 6237
         description_id: 9755
@@ -5124,7 +6270,7 @@ categories:
                 game_swf_name: TurretTactics.swf
               zone_template_guid: 200
               score_to_credits_expression: x / 69.5
-  # Puzzle
+
   - guid: 3
     name_id: 51598
     icon_id: 5809
@@ -5172,7 +6318,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 129
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27100
                   name_id: 9050
                   description_id: 9135
@@ -5185,7 +6331,7 @@ categories:
                     saber_strike_stage_id: 54
                   zone_template_guid: 200
                   score_to_credits_expression: x / 129
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27101
                   name_id: 9051
                   description_id: 9136
@@ -5218,7 +6364,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 94
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27102
                   name_id: 9052
                   description_id: 9137
@@ -5231,7 +6377,7 @@ categories:
                     saber_strike_stage_id: 56
                   zone_template_guid: 200
                   score_to_credits_expression: x / 94
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27103
                   name_id: 9053
                   description_id: 9138
@@ -5264,7 +6410,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 160
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27104
                   name_id: 9054
                   description_id: 9138
@@ -5277,7 +6423,7 @@ categories:
                     saber_strike_stage_id: 58
                   zone_template_guid: 200
                   score_to_credits_expression: x / 160
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27105
                   name_id: 9055
                   description_id: 9135
@@ -5310,7 +6456,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 143
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27106
                   name_id: 9056
                   description_id: 9136
@@ -5323,7 +6469,7 @@ categories:
                     saber_strike_stage_id: 60
                   zone_template_guid: 200
                   score_to_credits_expression: x / 143
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27107
                   name_id: 9057
                   description_id: 9138
@@ -5356,7 +6502,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 157
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27108
                   name_id: 9058
                   description_id: 9136
@@ -5369,7 +6515,7 @@ categories:
                     saber_strike_stage_id: 62
                   zone_template_guid: 200
                   score_to_credits_expression: x / 157
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27109
                   name_id: 9059
                   description_id: 9139
@@ -5402,7 +6548,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 120
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27110
                   name_id: 9060
                   description_id: 9140
@@ -5415,7 +6561,7 @@ categories:
                     saber_strike_stage_id: 64
                   zone_template_guid: 200
                   score_to_credits_expression: x / 120
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27111
                   name_id: 9061
                   description_id: 9135
@@ -5448,7 +6594,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 244
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27112
                   name_id: 9062
                   description_id: 9140
@@ -5461,7 +6607,7 @@ categories:
                     saber_strike_stage_id: 66
                   zone_template_guid: 200
                   score_to_credits_expression: x / 244
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27113
                   name_id: 9063
                   description_id: 9138
@@ -5494,7 +6640,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 1148
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27114
                   name_id: 9064
                   description_id: 9139
@@ -5507,7 +6653,7 @@ categories:
                     saber_strike_stage_id: 68
                   zone_template_guid: 200
                   score_to_credits_expression: x / 1148
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27115
                   name_id: 9065
                   description_id: 9142
@@ -5540,7 +6686,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 1014
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27116
                   name_id: 9066
                   description_id: 9142
@@ -5553,7 +6699,7 @@ categories:
                     saber_strike_stage_id: 134
                   zone_template_guid: 200
                   score_to_credits_expression: x / 1014
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27117
                   name_id: 9067
                   description_id: 9136
@@ -5586,7 +6732,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 114
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27118
                   name_id: 9068
                   description_id: 9136
@@ -5599,7 +6745,7 @@ categories:
                     saber_strike_stage_id: 71
                   zone_template_guid: 200
                   score_to_credits_expression: x / 114
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27119
                   name_id: 9069
                   description_id: 9137
@@ -5632,7 +6778,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 93
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27120
                   name_id: 9070
                   description_id: 9135
@@ -5645,7 +6791,7 @@ categories:
                     saber_strike_stage_id: 73
                   zone_template_guid: 200
                   score_to_credits_expression: x / 93
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27121
                   name_id: 9071
                   description_id: 9138
@@ -5678,7 +6824,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 170
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27122
                   name_id: 9072
                   description_id: 9139
@@ -5691,7 +6837,7 @@ categories:
                     saber_strike_stage_id: 75
                   zone_template_guid: 200
                   score_to_credits_expression: x / 170
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27123
                   name_id: 9073
                   description_id: 9135
@@ -5724,7 +6870,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 144
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27124
                   name_id: 9074
                   description_id: 9137
@@ -5737,7 +6883,7 @@ categories:
                     saber_strike_stage_id: 77
                   zone_template_guid: 200
                   score_to_credits_expression: x / 144
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27125
                   name_id: 9075
                   description_id: 9138
@@ -5770,7 +6916,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 147
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27126
                   name_id: 9076
                   description_id: 9135
@@ -5783,7 +6929,7 @@ categories:
                     saber_strike_stage_id: 79
                   zone_template_guid: 200
                   score_to_credits_expression: x / 147
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27127
                   name_id: 9077
                   description_id: 9139
@@ -5816,7 +6962,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 237
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27128
                   name_id: 9078
                   description_id: 9141
@@ -5829,7 +6975,7 @@ categories:
                     saber_strike_stage_id: 81
                   zone_template_guid: 200
                   score_to_credits_expression: x / 237
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27129
                   name_id: 9079
                   description_id: 9139
@@ -5862,7 +7008,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 144
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27130
                   name_id: 9080
                   description_id: 9135
@@ -5875,7 +7021,7 @@ categories:
                     saber_strike_stage_id: 83
                   zone_template_guid: 200
                   score_to_credits_expression: x / 144
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27131
                   name_id: 9081
                   description_id: 9137
@@ -5908,7 +7054,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 141
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27132
                   name_id: 9082
                   description_id: 9141
@@ -5921,7 +7067,7 @@ categories:
                     saber_strike_stage_id: 85
                   zone_template_guid: 200
                   score_to_credits_expression: x / 141
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27133
                   name_id: 9083
                   description_id: 9138
@@ -5954,7 +7100,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 159
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27134
                   name_id: 9084
                   description_id: 9136
@@ -5967,7 +7113,7 @@ categories:
                     saber_strike_stage_id: 137
                   zone_template_guid: 200
                   score_to_credits_expression: x / 159
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27135
                   name_id: 9085
                   description_id: 9137
@@ -6000,7 +7146,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 140
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27136
                   name_id: 9086
                   description_id: 9139
@@ -6013,7 +7159,7 @@ categories:
                     saber_strike_stage_id: 87
                   zone_template_guid: 200
                   score_to_credits_expression: x / 140
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27137
                   name_id: 9087
                   description_id: 9143
@@ -6046,7 +7192,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 191
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27138
                   name_id: 9088
                   description_id: 9138
@@ -6059,7 +7205,7 @@ categories:
                     saber_strike_stage_id: 89
                   zone_template_guid: 200
                   score_to_credits_expression: x / 191
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27139
                   name_id: 9089
                   description_id: 9137
@@ -6092,7 +7238,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 116
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27140
                   name_id: 9090
                   description_id: 9137
@@ -6105,7 +7251,7 @@ categories:
                     saber_strike_stage_id: 91
                   zone_template_guid: 200
                   score_to_credits_expression: x / 116
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27141
                   name_id: 9091
                   description_id: 9139
@@ -6138,7 +7284,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 289
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27142
                   name_id: 9092
                   description_id: 9137
@@ -6151,7 +7297,7 @@ categories:
                     saber_strike_stage_id: 93
                   zone_template_guid: 200
                   score_to_credits_expression: x / 289
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27143
                   name_id: 9093
                   description_id: 9136
@@ -6184,7 +7330,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 214
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27144
                   name_id: 9094
                   description_id: 9135
@@ -6197,7 +7343,7 @@ categories:
                     saber_strike_stage_id: 95
                   zone_template_guid: 200
                   score_to_credits_expression: x / 214
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27145
                   name_id: 9095
                   description_id: 9139
@@ -6230,7 +7376,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 594
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27146
                   name_id: 9096
                   description_id: 9137
@@ -6243,7 +7389,7 @@ categories:
                     saber_strike_stage_id: 97
                   zone_template_guid: 200
                   score_to_credits_expression: x / 594
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27147
                   name_id: 9097
                   description_id: 9138
@@ -6276,7 +7422,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 432
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27148
                   name_id: 9098
                   description_id: 9139
@@ -6289,7 +7435,7 @@ categories:
                     saber_strike_stage_id: 99
                   zone_template_guid: 200
                   score_to_credits_expression: x / 432
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27149
                   name_id: 9099
                   description_id: 9137
@@ -6322,7 +7468,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 144
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27150
                   name_id: 9100
                   description_id: 9137
@@ -6335,7 +7481,7 @@ categories:
                     saber_strike_stage_id: 101
                   zone_template_guid: 200
                   score_to_credits_expression: x / 144
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27151
                   name_id: 9101
                   description_id: 9138
@@ -6368,7 +7514,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 173
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27152
                   name_id: 9102
                   description_id: 9136
@@ -6381,7 +7527,7 @@ categories:
                     saber_strike_stage_id: 103
                   zone_template_guid: 200
                   score_to_credits_expression: x / 173
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27153
                   name_id: 9103
                   description_id: 9139
@@ -6414,7 +7560,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 110
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27154
                   name_id: 9104
                   description_id: 9140
@@ -6427,7 +7573,7 @@ categories:
                     saber_strike_stage_id: 105
                   zone_template_guid: 200
                   score_to_credits_expression: x / 110
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27155
                   name_id: 9105
                   description_id: 9138
@@ -6440,7 +7586,7 @@ categories:
                     saber_strike_stage_id: 106
                   zone_template_guid: 200
                   score_to_credits_expression: x / 110
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27156
                   name_id: 9106
                   description_id: 9137
@@ -6473,7 +7619,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 153
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27157
                   name_id: 9107
                   description_id: 9137
@@ -6486,7 +7632,7 @@ categories:
                     saber_strike_stage_id: 108
                   zone_template_guid: 200
                   score_to_credits_expression: x / 153
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27158
                   name_id: 9108
                   description_id: 9135
@@ -6499,7 +7645,7 @@ categories:
                     saber_strike_stage_id: 109
                   zone_template_guid: 200
                   score_to_credits_expression: x / 153
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27159
                   name_id: 9109
                   description_id: 9139
@@ -6532,7 +7678,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 244
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27160
                   name_id: 9110
                   description_id: 9138
@@ -6545,7 +7691,7 @@ categories:
                     saber_strike_stage_id: 111
                   zone_template_guid: 200
                   score_to_credits_expression: x / 244
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27161
                   name_id: 9111
                   description_id: 9139
@@ -6558,7 +7704,7 @@ categories:
                     saber_strike_stage_id: 112
                   zone_template_guid: 200
                   score_to_credits_expression: x / 244
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27162
                   name_id: 9112
                   description_id: 9143
@@ -6591,7 +7737,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 221
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27163
                   name_id: 9128
                   description_id: 9142
@@ -6604,7 +7750,7 @@ categories:
                     saber_strike_stage_id: 142
                   zone_template_guid: 200
                   score_to_credits_expression: x / 221
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27164
                   name_id: 9114
                   description_id: 9139
@@ -6617,7 +7763,7 @@ categories:
                     saber_strike_stage_id: 143
                   zone_template_guid: 200
                   score_to_credits_expression: x / 221
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27165
                   name_id: 9130
                   description_id: 9137
@@ -6650,7 +7796,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 170
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27166
                   name_id: 9116
                   description_id: 9139
@@ -6663,7 +7809,7 @@ categories:
                     saber_strike_stage_id: 117
                   zone_template_guid: 200
                   score_to_credits_expression: x / 170
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27167
                   name_id: 9117
                   description_id: 9135
@@ -6676,7 +7822,7 @@ categories:
                     saber_strike_stage_id: 118
                   zone_template_guid: 200
                   score_to_credits_expression: x / 170
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27168
                   name_id: 9118
                   description_id: 9138
@@ -6709,7 +7855,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 147
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27169
                   name_id: 9119
                   description_id: 9137
@@ -6722,7 +7868,7 @@ categories:
                     saber_strike_stage_id: 120
                   zone_template_guid: 200
                   score_to_credits_expression: x / 147
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27170
                   name_id: 9120
                   description_id: 9143
@@ -6735,7 +7881,7 @@ categories:
                     saber_strike_stage_id: 121
                   zone_template_guid: 200
                   score_to_credits_expression: x / 147
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27171
                   name_id: 9121
                   description_id: 9139
@@ -6768,7 +7914,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 126
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27172
                   name_id: 9122
                   description_id: 9137
@@ -6781,7 +7927,7 @@ categories:
                     saber_strike_stage_id: 123
                   zone_template_guid: 200
                   score_to_credits_expression: x / 126
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27173
                   name_id: 9123
                   description_id: 9138
@@ -6794,7 +7940,7 @@ categories:
                     saber_strike_stage_id: 124
                   zone_template_guid: 200
                   score_to_credits_expression: x / 126
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27174
                   name_id: 9124
                   description_id: 9139
@@ -6827,7 +7973,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 152
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27175
                   name_id: 9125
                   description_id: 9139
@@ -6840,7 +7986,7 @@ categories:
                     saber_strike_stage_id: 126
                   zone_template_guid: 200
                   score_to_credits_expression: x / 152
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27176
                   name_id: 9126
                   description_id: 9137
@@ -6853,7 +7999,7 @@ categories:
                     saber_strike_stage_id: 127
                   zone_template_guid: 200
                   score_to_credits_expression: x / 152
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27177
                   name_id: 9127
                   description_id: 9143
@@ -6886,7 +8032,7 @@ categories:
               zone_template_guid: 200
               score_to_credits_expression: x / 153
               challenges:
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27178
                   name_id: 9128
                   description_id: 9142
@@ -6899,7 +8045,7 @@ categories:
                     saber_strike_stage_id: 129
                   zone_template_guid: 200
                   score_to_credits_expression: x / 153
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27179
                   name_id: 9129
                   description_id: 9138
@@ -6912,7 +8058,7 @@ categories:
                     saber_strike_stage_id: 130
                   zone_template_guid: 200
                   score_to_credits_expression: x / 153
-                # Use base level's credit ratio as a placeholder
+
                 - guid: 27180
                   name_id: 9130
                   description_id: 9137
@@ -7018,7 +8164,7 @@ categories:
         sort_order: 17000
         tutorial_swf: HowtoInfiltration.swf
         stage_group:
-          # Levels 23-28 use level 22's credit ratio as a placeholder
+
           guid: 8
           name_id: 5557
           description_id: 14128
@@ -7652,7 +8798,7 @@ categories:
         sort_order: 19000
         tutorial_swf: HowtoDroidProgramming.swf
         stage_group:
-          # Levels 26-30 use level 25's credit ratio as a placeholder
+
           guid: 15
           name_id: 7133
           description_id: 11468
@@ -8658,13 +9804,13 @@ categories:
                 game_swf_name: startyper.swf
               zone_template_guid: 200
               score_to_credits_expression: x / 81
-  # Campaigns
+
   - guid: 4
     name_id: 51599
     icon_id: 5804
     sort_order: 4
     portal_entries: []
-  # Dailies
+
   - guid: 5
     name_id: 51600
     icon_id: 5806
@@ -8726,6 +9872,7 @@ categories:
                     - start: 1000
                       end: 10000
                       weight: 1
+              zone_template_guid: 200
               score_to_credits_expression: x
       - guid: 29000
         name_id: 14055
@@ -10304,6 +11451,7 @@ categories:
                     - question_id: 52180
                       correct_answer_id: 52268
                       incorrect_answer_ids: [52356, 52444, 52532]
+              zone_template_guid: 200
               score_to_credits_expression: x
       - guid: 30000
         name_id: 14054
@@ -10347,4 +11495,5 @@ categories:
                 !Flash
                 game_swf_name: DailyHolocron.swf
                 game_type: DailyHolocron
+              zone_template_guid: 200
               score_to_credits_expression: x

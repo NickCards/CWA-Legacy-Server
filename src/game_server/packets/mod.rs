@@ -1,3 +1,4 @@
+pub mod ability;
 pub mod active_profile;
 pub mod chat;
 pub mod client_update;
@@ -60,6 +61,7 @@ pub enum OpCode {
     ClientBeginZoning = 0x1f,
     Combat = 0x20,
     PlayerUpdate = 0x23,
+    Ability = 0x24,
     ClientUpdate = 0x26,
     Minigame = 0x27,
     Inventory = 0x2a,
@@ -76,6 +78,7 @@ pub enum OpCode {
     QuickChat = 0x43,
     Acquaintance = 0x48,
     Friend = 0x4a,
+    UpdateClientSessionData = 0x52,
 
     PointOfInterestTeleportRequest = 0x5a,
     WelcomeScreen = 0x5d,
@@ -102,7 +105,7 @@ pub enum OpCode {
     UiInteractions = 0xbd,
     UiButtonClick = 0x8c,
     FriendSearch = 0xc0,
-    DailyMinigame = 0xd8,
+    DailyMinigame = 0x8e,
 }
 
 impl SerializePacket for OpCode {

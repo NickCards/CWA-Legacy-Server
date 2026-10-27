@@ -44,7 +44,59 @@ pub struct PlayerMinigameScoresRepository {
     api: ApiClient,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct DailyClaim {
+    pub stage_guid: i32,
+    pub reset_day: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DailyStatus {
+    pub reset_day: i64,
+    pub seconds_until_reset: u32,
+    pub claims: Vec<DailyClaim>,
+}
+
+impl DailyStatus {
+    pub fn played(&self, stage: i32, day: i64) -> bool {
+        self.claims.iter().any(|c| c.stage_guid == stage && c.reset_day == day)
+    }
+
+    pub fn streak_before_today(&self, stage: i32) -> u32 {
+        let mut count = 0;
+        while self.played(stage, self.reset_day - count as i64 - 1) {
+            count += 1;
+        }
+        count
+    }
+
+    pub fn week(&self, stage: i32) -> [u8; 7] {
+
+        let sunday = self.reset_day - (self.reset_day + 4).rem_euclid(7);
+        std::array::from_fn(|i| u8::from(self.played(stage, sunday + i as i64)))
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DailyProgress {
+    pub credits: i32,
+    pub awarded_credits: i32,
+}
+
 impl PlayerMinigameScoresRepository {
+    pub async fn daily_status(&self, player: u32) -> Result<DailyStatus, PersistenceError> {
+        self.api.get_opt(&format!("/v1/players/{player}/daily-games")).await?
+            .ok_or_else(|| PersistenceError::api("Daily Games API is unavailable"))
+    }
+
+    pub async fn daily_progress(
+        &self, player: u32, stage: i32, day: i64, play_id: uuid::Uuid, credits: i32,
+    ) -> Result<DailyProgress, PersistenceError> {
+        self.api.post_recv(&format!("/v1/players/{player}/daily-games/progress"),
+            &serde_json::json!({"stage_guid":stage, "reset_day":day,
+                "play_id":play_id, "cumulative_credits":credits})).await
+    }
+
     pub fn new(api: ApiClient) -> Self {
         Self { api }
     }

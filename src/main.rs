@@ -21,11 +21,13 @@ use crate::game_server::GameServer;
 use crate::protocol::Channel;
 
 mod channel_manager;
+mod card_assault;
 mod database;
 mod game_server;
 mod http;
 mod persistence;
 mod protocol;
+mod session_monitor;
 
 thread_local! {
     pub static PROCESSED_CLIENT_ADDR: Cell<Option<SocketAddr>> = const { Cell::new(None) };
@@ -277,6 +279,12 @@ fn main() {
     let channel_manager_arc = Arc::new(channel_manager);
     let socket_arc = Arc::new(socket);
     let game_server_arc = Arc::new(game_server);
+    let bridge_game=game_server_arc.clone();
+    DB_RUNTIME.spawn(async move {
+        if let Err(e)=card_assault::bridge::serve(bridge_game).await {
+            info!("Card Assault world bridge could not start: {}",e);
+        }
+    });
 
     let (client_enqueue, client_dequeue) = bounded(server_options.max_sessions);
     let mut threads = spawn_receive_threads(
@@ -343,8 +351,27 @@ fn main() {
         &game_server_arc,
     );
 
+    session_monitor::spawn(game_server_arc.clone(), channel_manager_arc.clone(), socket_arc.clone());
+
     let database_sync_dequeue = tick(Duration::from_millis(5000));
     spawn_database_sync_thread(database_sync_dequeue, &game_server_arc);
+
+    {
+        let channel_manager = channel_manager_arc.clone();
+        let client_enqueue = client_enqueue.clone();
+        let server_options = server_options.clone();
+        let game_server = game_server_arc.clone();
+        thread::spawn(move || {
+            let timer = tick(Duration::from_secs(30));
+            let mut sent_days = std::collections::BTreeMap::new();
+            loop {
+                timer.recv().expect("Daily reset tick channel disconnected");
+                let mut broadcasts = game_server::handlers::daily::refresh_online(&game_server, &mut sent_days);
+                broadcasts.extend(game_server::handlers::world_reward::retry_online(&game_server));
+                channel_manager.read().broadcast(client_enqueue.clone(), broadcasts, &server_options);
+            }
+        });
+    }
 
     let fixture_tick_dequeue = tick(Duration::from_millis(500));
     {
@@ -362,6 +389,33 @@ fn main() {
                     broadcasts,
                     &server_options,
                 );
+            }
+
+            let highscore_broadcasts =
+                crate::game_server::handlers::housing::drain_highscore_batches();
+            if !highscore_broadcasts.is_empty() {
+                channel_manager.read().broadcast(
+                    client_enqueue.clone(),
+                    highscore_broadcasts,
+                    &server_options,
+                );
+            }
+        });
+    }
+
+    if std::env::var("CWA_CARD_ASSAULT_ENABLED").as_deref() == Ok("1") {
+        let channel_manager = channel_manager_arc.clone();
+        let client_enqueue = client_enqueue.clone();
+        let server_options = server_options.clone();
+        let game_server = game_server_arc.clone();
+        thread::spawn(move || {
+            let timer = tick(Duration::from_millis(500));
+            while timer.recv().is_ok() {
+                let mut broadcasts = crate::card_assault::redemption::process_pending(&game_server);
+                broadcasts.extend(crate::card_assault::inventory_view::refresh_pending(&game_server));
+                if !broadcasts.is_empty() {
+                    channel_manager.read().broadcast(client_enqueue.clone(), broadcasts, &server_options);
+                }
             }
         });
     }
@@ -385,6 +439,7 @@ fn main() {
 pub struct ServerOptions {
     #[serde(default)]
     pub comment: IgnoredAny,
+    #[serde(default = "default_bind_ip")]
     pub bind_ip: IpAddr,
     pub udp_port: u16,
     pub https_port: u16,
@@ -443,6 +498,10 @@ impl ServerOptions {
 
         true
     }
+}
+
+fn default_bind_ip() -> IpAddr {
+    std::net::Ipv4Addr::UNSPECIFIED.into()
 }
 
 fn default_db_runtime_threads() -> usize {
@@ -630,20 +689,20 @@ fn process_once(
     let mut broadcasts = Vec::new();
     for packet in packets_for_game_server {
         if let Some(guid) = channel_manager_read_handle.guid(&src) {
+            let packet_size = packet.len();
             let packet_preview: Vec<u8> = packet.iter().take(48).cloned().collect();
             match game_server.process_packet(guid, packet) {
                 Ok(mut new_broadcasts) => broadcasts.append(&mut new_broadcasts),
                 Err(err) => {
                     if format!("{}", err).contains("Deserialize") {
-                        info!("DESERIALIZE ERROR for client {}: {}", src, err);
+                        info!(" DESERIALIZE ERROR for client {}: {}", src, err);
                         debug!(
-                            "   Packet preview ({} bytes): {:x?}",
-                            packet_preview.len(),
-                            packet_preview
+                            "Packet size: {} bytes",
+                            packet_size
                         );
                         if packet_preview.len() >= 2 {
                             let opcode = u16::from_le_bytes([packet_preview[0], packet_preview[1]]);
-                            debug!("   OpCode: {} (0x{:x})", opcode, opcode);
+                            debug!("    OpCode: {} (0x{:x})", opcode, opcode);
                         }
                     } else if {
                         let s = format!("{}", err);
@@ -780,6 +839,9 @@ fn spawn_chunk_tick_threads(
     }
 
     let game_server = game_server.clone();
+    let combat_channel_manager = channel_manager.clone();
+    let combat_client_enqueue = client_enqueue.clone();
+    let combat_server_options = server_options.clone();
 
     thread::spawn(move || loop {
         chunk_tick_dequeue
@@ -808,6 +870,15 @@ fn spawn_chunk_tick_threads(
                 .recv()
                 .expect("Chunk tick done channel disconnected");
             done_signals += 1;
+        }
+
+        let combat_broadcasts = game_server.tick_hostile_npcs(Instant::now());
+        if !combat_broadcasts.is_empty() {
+            combat_channel_manager.read().broadcast(
+                combat_client_enqueue.clone(),
+                combat_broadcasts,
+                &combat_server_options,
+            );
         }
     });
 }

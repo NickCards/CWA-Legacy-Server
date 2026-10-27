@@ -174,7 +174,7 @@ impl AuthenticationHandler {
 
         if !self.development_mode && ticket_data.player_guid != player_guid {
             crate::info!(
-                "Ticket GUID mismatch: ticket={} player={}",
+                " Ticket GUID mismatch: ticket={} player={}",
                 ticket_data.player_guid,
                 player_guid
             );
@@ -205,9 +205,8 @@ impl AuthenticationHandler {
         drop(sessions);
 
         crate::debug!(
-            "Created authentication session for player GUID {} with CasSessionId: {}",
-            player_guid,
-            client_info.cas_session_id
+            "Created authentication session for player GUID {}",
+            player_guid
         );
 
         Ok(session)
@@ -343,7 +342,7 @@ impl AuthenticationHandler {
         let mut sessions = self.sessions.write().unwrap();
         let _now = SystemTime::now();
 
-        sessions.retain(|session_id, session| {
+        sessions.retain(|_, session| {
             let is_expired = session
                 .last_activity
                 .elapsed()
@@ -351,7 +350,7 @@ impl AuthenticationHandler {
                 .unwrap_or(true);
 
             if is_expired {
-                crate::debug!("Cleaning up expired session: {}", session_id);
+                crate::debug!("Cleaning up expired session");
                 false
             } else {
                 true

@@ -120,7 +120,7 @@ impl SerializePacket for FriendSearchResult {
 pub fn handle_friend_search(sender: u32, packet: &FriendSearchPacket) -> FriendSearchResponse {
     use crate::{debug, info};
 
-    debug!("FRIEND SEARCH REQUEST:");
+    debug!(" FRIEND SEARCH REQUEST:");
     debug!("   - Searcher: {}", sender);
     debug!("   - Display Name 1: {}", packet.display_name1);
     debug!("   - Display Name 2: {}", packet.display_name2);
@@ -133,7 +133,7 @@ pub fn handle_friend_search(sender: u32, packet: &FriendSearchPacket) -> FriendS
         || packet.search_term1.contains("BLASTER")
         || packet.search_term2.contains("Blaster")
     {
-        debug!("Player searching for themselves!");
+        debug!(" Player searching for themselves!");
 
         FriendSearchResponse {
             status: 1,

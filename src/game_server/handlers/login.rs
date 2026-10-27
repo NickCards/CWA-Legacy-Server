@@ -1,5 +1,6 @@
 use packet_serialize::{NullTerminatedString, SerializePacket};
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 use crate::{
     debug,
@@ -99,11 +100,22 @@ pub(crate) fn build_battle_class_for_switch(
     .ok()
 }
 
-pub(crate) const BATTLE_CLASS_XP_PER_LEVEL: u32 = 1000;
+pub(crate) const BATTLE_CLASS_RANK_THRESHOLDS: [u32; 16] = [
+    0, 800, 2238, 3964, 6104, 9375, 12240, 16588, 22327, 29673, 39369, 52557, 69964, 93382, 126782,
+    173183,
+];
 
 pub(crate) fn level_and_progress_for_total_xp(total_xp: u32) -> (u32, u32) {
-    let level = total_xp / BATTLE_CLASS_XP_PER_LEVEL + 1;
-    let xp_in_level = total_xp % BATTLE_CLASS_XP_PER_LEVEL;
+    let mut tier = 0usize;
+    for (i, &threshold) in BATTLE_CLASS_RANK_THRESHOLDS.iter().enumerate() {
+        if total_xp >= threshold {
+            tier = i;
+        } else {
+            break;
+        }
+    }
+    let level = (tier + 1) as u32;
+    let xp_in_level = total_xp - BATTLE_CLASS_RANK_THRESHOLDS[tier];
     (level, xp_in_level)
 }
 
@@ -112,28 +124,125 @@ pub(crate) fn profile_ranks_for_class(
 ) -> Vec<crate::game_server::packets::player_data::ProfileRank> {
     use crate::game_server::packets::player_data::ProfileRank;
 
-    let name_ids: &[u32] = match guid {
-        1 => &[52597, 52598, 52599, 52600, 52601, 52602],
+    let tier_names: &[u32] = match guid {
 
-        1001 => &[52591, 52592, 52593, 52594, 52595, 52596],
+        1 => &[
+            52717, 52718, 52719,
+            52720, 52721, 52722,
+            52723, 52724, 52725,
+            52726, 52727, 52728,
+            52729, 52730, 52731,
+            52602,
+        ],
 
-        1002 => &[52603, 52604, 52605, 52606, 52607, 52608],
+        1001 => &[
+            52702, 52703, 52704,
+            52705, 52706, 52707,
+            52708, 52709, 52710,
+            52711, 52712, 52713,
+            52714, 52715, 52716,
+            52596,
+        ],
 
-        1003 => &[52609, 52610, 52611, 52612, 52613, 52614],
+        1002 => &[
+            52732, 52733, 52734,
+            52735, 52736, 52737,
+            52738, 52739, 52740,
+            52741, 52742, 52743,
+            52744, 52745, 52746,
+            52608,
+        ],
+
+        1003 => &[
+            52747, 52748, 52749,
+            52750, 52751, 52752,
+            52753, 52754, 52755,
+            52756, 52757, 52758,
+            52759, 52760, 52761,
+            52614,
+        ],
         _ => &[],
     };
 
-    name_ids
-        .iter()
-        .enumerate()
-        .map(|(i, &name_id)| ProfileRank {
-            rank: (i + 1) as u32,
-            required_experience: (i as u32) * BATTLE_CLASS_XP_PER_LEVEL,
-            reward_set_id: 0,
-            name_id,
-            reward_display_item_id: 0,
+    if tier_names.is_empty() {
+        return Vec::new();
+    }
+
+    let rewards = class_reward_items(guid);
+
+    (0..BATTLE_CLASS_RANK_THRESHOLDS.len())
+        .map(|i| {
+            let reward_display_item_id = if i % 3 == 2 && (i / 3) < rewards.len() {
+                rewards[i / 3]
+            } else {
+                0
+            };
+            let tier_span = if i == 0 {
+                0
+            } else {
+                BATTLE_CLASS_RANK_THRESHOLDS[i] - BATTLE_CLASS_RANK_THRESHOLDS[i - 1]
+            };
+            ProfileRank {
+                rank: (i + 1) as u32,
+                required_experience: tier_span,
+                reward_set_id: 0,
+                name_id: tier_names[i],
+                reward_display_item_id,
+            }
         })
         .collect()
+}
+
+pub(crate) fn battle_class_start_script(class_guid: u32) -> Option<&'static str> {
+    match class_guid {
+        1 => Some("UIGlobal.showBattleClassStartTrooper"),
+        1001 => Some("UIGlobal.showBattleClassStartLightSide"),
+        1002 => Some("UIGlobal.showBattleClassStartDarkSide"),
+        1003 => Some("UIGlobal.showBattleClassStartMercenary"),
+        _ => None,
+    }
+}
+
+pub(crate) fn class_reward_items(guid: u32) -> &'static [u32] {
+    match guid {
+
+        1 => &[40095, 30086, 20054, 110033, 10080],
+
+        1001 => &[40188, 30162, 20152, 70008, 10189],
+
+        1002 => &[40131, 30124, 20205, 70004, 10264],
+
+        1003 => &[40207, 30172, 20164, 110062, 10203],
+        _ => &[],
+    }
+}
+
+pub(crate) fn rank_rewards_crossed(
+    class_guid: u32,
+    old_total_xp: u32,
+    new_total_xp: u32,
+) -> Vec<u32> {
+    let rewards = class_reward_items(class_guid);
+    if rewards.is_empty() || new_total_xp <= old_total_xp {
+        return Vec::new();
+    }
+
+    let mut granted = Vec::new();
+
+    for (reward_idx, &tier_index) in [3usize, 6, 9, 12, 15].iter().enumerate() {
+        let threshold = BATTLE_CLASS_RANK_THRESHOLDS[tier_index];
+        if old_total_xp < threshold && new_total_xp >= threshold {
+            if let Some(&item) = rewards.get(reward_idx) {
+                granted.push(item);
+            }
+        }
+    }
+
+    if granted.contains(&110062) {
+        granted.push(110063);
+    }
+
+    granted
 }
 
 pub(crate) fn attachments_for_battle_class(
@@ -287,17 +396,18 @@ pub(crate) async fn build_battle_class(
 
     let profile_ranks = profile_ranks_for_class(guid);
 
-    let (class_level, xp_in_level, total_xp) = match game_server.player_repositories() {
+    let total_xp = match game_server.player_repositories() {
         Some(repos) => repos
             .battle_classes
             .get_progress(player_guid, equip_class_id)
             .await
             .ok()
             .flatten()
-            .map(|(lvl, xpl, txp)| (lvl.max(1) as u32, xpl.max(0) as u32, txp.max(0) as u32))
-            .unwrap_or((1, 0, 0)),
-        None => (1, 0, 0),
+            .map(|(_lvl, _xpl, txp)| txp.max(0) as u32)
+            .unwrap_or(0),
+        None => 0,
     };
+    let (class_level, xp_in_level) = level_and_progress_for_total_xp(total_xp);
 
     Ok(BattleClass {
         guid,
@@ -474,6 +584,26 @@ async fn load_player_inventory(
         }
     }
 
+    if std::env::var("CWA_CARD_ASSAULT_ENABLED").as_deref() == Ok("1") {
+        if let Some(repos) = game_server.player_repositories() {
+
+            match repos.card_assault.login_packs(player_guid).await {
+                Ok(counts) => {
+                    crate::card_assault::inventory_view::login_refreshed(player_guid);
+                    for item in crate::card_assault::inventory_view::items_from_counts(counts) {
+                        if game_server.items().contains_key(&item.definition_id) && !inventory.contains_key(&item.guid) {
+                            owned_item_ids.push(item.definition_id);
+                            inventory.insert(item.guid, InventoryItem { definition_id: item.definition_id, item });
+                        }
+                    }
+                }
+                Err(_) => {
+                    info!("Card Assault starter initialization deferred for player {}; check the persistence service", player_guid);
+                    crate::card_assault::inventory_view::changed(player_guid);
+                }
+            }
+        }
+    }
     Ok((inventory, owned_item_ids))
 }
 
@@ -706,7 +836,7 @@ pub fn log_in(
                         let is_housing_lot = matches!(zone, 100 | 112);
                         if is_arena || is_housing_lot {
                             info!(
-                                "Player {} was saved inside {} zone {} — redirecting to safe hub on login",
+                                "Player {} was saved inside {} zone {} - redirecting to safe hub on login",
                                 sender,
                                 if is_arena { "minigame arena" } else { "housing lot" },
                                 zone
@@ -793,7 +923,7 @@ pub fn log_in(
 
             let player_data = if let Some(data) = complete_player_data {
                 let player_guid = player_guid(sender);
-                debug!("Login Debug: sender={}, player_guid={}", sender, player_guid);
+                debug!(" Login Debug: sender={}, player_guid={}", sender, player_guid);
 
                 match Ok::<&'static tokio::runtime::Runtime, std::io::Error>(&*crate::DB_RUNTIME) {
                     Ok(rt) => {
@@ -832,7 +962,7 @@ pub fn log_in(
             };
 
             info!(
-                "[BATTLE-CLASS] Player packet for guid {} carries {} battle class(es) (active={}): {:?}",
+                "[BATTLE-CLASS]  Player packet for guid {} carries {} battle class(es) (active={}): {:?}",
                 player_data.data.player_guid,
                 player_data.data.battle_classes.len(),
                 player_data.data.active_battle_class,
@@ -845,7 +975,7 @@ pub fn log_in(
             };
             packets.push(GamePacket::serialize(&player));
 
-            debug!("PHASE 3: Initializing social system for player {}", player_data.data.player_guid);
+            debug!(" PHASE 3: Initializing social system for player {}", player_data.data.player_guid);
             let player_full_name = format!("{} {}", player_data.data.name.first_name, player_data.data.name.last_name);
             let social_packets = crate::game_server::packets::social_system::initialize_social_system(
                 player_data.data.player_guid as u32,
@@ -853,14 +983,12 @@ pub fn log_in(
             );
 
             packets.extend(social_packets);
-            debug!("Social system initialized - sent {} separate packets", packets.len());
+            debug!(" Social system initialized - sent {} separate packets", packets.len());
 
             let profile_config = game_server.profile_config();
 
-            debug!("Client ticket received: {:?}", client_ticket);
-
             let client_cas_session_id = format!("session_player_{}", player_data.data.player_guid);
-            debug!("Generated unique CasSessionId: {} for player GUID {}", client_cas_session_id, player_data.data.player_guid);
+            debug!("Created session identifier for player GUID {}", player_data.data.player_guid);
             let client_info = if let Some(real_ticket) = &client_ticket {
                 ClientInfo {
                     cas_session_id: client_cas_session_id.clone(),
@@ -894,29 +1022,27 @@ pub fn log_in(
                 },
             };
             packets.push(GamePacket::serialize(&login_reply));
-            info!("Sending LoginReply with authentication: player_guid={}, cas_session_id={}, name={}",
-                  player_data.data.player_guid, client_cas_session_id, player_data.data.name);
+            info!("Sending LoginReply for player GUID {}", player_data.data.player_guid);
 
             let player_guid = player_data.data.player_guid;
             match game_server.session_validator().register_client(sender, client_info, player_guid) {
                 Ok(validated_session) => {
-                    debug!("Successfully registered authentication session for sender {} (player GUID {})",
+                    debug!(" Successfully registered authentication session for sender {} (player GUID {})",
                           sender, player_guid);
-                    debug!("   - CasSessionId: {}", validated_session.client_info.cas_session_id);
                     debug!("   - Session valid: {}", validated_session.session_data.is_valid);
                     debug!("   - Can edit profile: {}", validated_session.can_edit_profile(player_guid));
                 },
                 Err(auth_error) => {
-                    info!("Failed to register authentication session: {}", auth_error);
+                    info!(" Failed to register authentication session: {}", auth_error);
                 }
             }
 
-            debug!("CRITICAL DEBUG:");
+            debug!(" CRITICAL DEBUG:");
             debug!("   - Client sender ID: {}", sender);
             debug!("   - Player GUID in data: {}", player_data.data.player_guid);
             debug!("   - Player name: {}", player_data.data.name);
             debug!("   - Sending MySocialProfile for GUID: {}", player_data.data.player_guid);
-            debug!("Profile content from config:");
+            debug!(" Profile content from config:");
             debug!("   - Selected Hero ID: {}", profile_config.default_social_profile.selected_hero_id);
             debug!("   - Selected Quote ID: {}", profile_config.default_social_profile.selected_quote_id);
             debug!("   - Selected Hobby ID: {}", profile_config.default_social_profile.selected_hobby_id);
@@ -925,7 +1051,7 @@ pub fn log_in(
             let quote_text = profile_config.get_quote_text(profile_config.default_social_profile.selected_quote_id);
             let hobby_name = profile_config.get_hobby_name(profile_config.default_social_profile.selected_hobby_id);
 
-            debug!("Resolved profile content:");
+            debug!(" Resolved profile content:");
             debug!("   - Hero Name: {}", hero_name);
             debug!("   - Quote Text: {}", quote_text);
             debug!("   - Hobby Name: {}", hobby_name);
@@ -992,7 +1118,7 @@ pub fn log_in(
                 },
             };
 
-            debug!("ATTEMPTING to set profile editability:");
+            debug!(" ATTEMPTING to set profile editability:");
             debug!("   - Sender: {}", sender);
             debug!("   - Target Player GUID: {}", player_data.data.player_guid);
             debug!("   - Initial is_editable: {}", social_profile_packet.is_editable);
@@ -1002,15 +1128,15 @@ pub fn log_in(
                 player_data.data.player_guid,
                 &mut social_profile_packet
             ) {
-                info!("Failed to set profile editability: {}", auth_error);
+                info!(" Failed to set profile editability: {}", auth_error);
 
                 social_profile_packet.is_editable = false;
-                debug!("FORCED is_editable to FALSE due to auth error");
+                debug!(" FORCED is_editable to FALSE due to auth error");
             } else {
-                debug!("Successfully set profile editability");
+                debug!(" Successfully set profile editability");
             }
 
-            debug!("Profile editability set: is_editable={} for sender {} viewing player {}",
+            debug!(" Profile editability set: is_editable={} for sender {} viewing player {}",
                   social_profile_packet.is_editable, sender, player_data.data.player_guid);
 
             let is_editable = social_profile_packet.is_editable;
@@ -1022,7 +1148,7 @@ pub fn log_in(
                     data: social_profile_packet.clone(),
                 };
                 packets.push(my_profile_packet.serialize());
-                debug!("Sent BaseClient.MySocialProfile (OWN profile) for player {}", player_data.data.player_guid);
+                debug!(" Sent BaseClient.MySocialProfile (OWN profile) for player {}", player_data.data.player_guid);
             } else {
 
                 let selected_profile_data = SelectedSocialProfileSchemaPacket {
@@ -1041,7 +1167,7 @@ pub fn log_in(
                     data: selected_profile_data,
                 };
                 packets.push(selected_profile_packet.serialize());
-                debug!("Sent BaseClient.SelectedSocialProfile (OTHER profile) for player {}", player_data.data.player_guid);
+                debug!(" Sent BaseClient.SelectedSocialProfile (OTHER profile) for player {}", player_data.data.player_guid);
             }
 
             let player_info_packet = PlayerInfoSchemaPacket {
@@ -1074,7 +1200,7 @@ pub fn log_in(
                 player_full_name.clone(),
                 zone_name.clone(),
             );
-            info!("Registered {} (GUID: {}) as ONLINE in {}", player_full_name, player_guid, zone_name);
+            info!(" Registered {} (GUID: {}) as ONLINE in {}", player_full_name, player_guid, zone_name);
 
             match super::uchat_handler::send_friend_list(player_guid, sender, game_server) {
                 Ok(friend_broadcasts) => {
@@ -1085,15 +1211,15 @@ pub fn log_in(
                             }
                         }
                     }
-                    debug!("Sent friends list using UChatHandler");
+                    debug!("  Sent friends list using UChatHandler");
                 }
                 Err(_) => {
-                    debug!("Failed to send friends list");
+                    debug!("  Failed to send friends list");
                 }
             }
 
             if is_editable {
-                debug!("Sent MySocialProfile (OWN), Profiles, AND PlayerInfo DataSources for GUID {}", player_data.data.player_guid);
+                debug!(" Sent MySocialProfile (OWN), Profiles, AND PlayerInfo DataSources for GUID {}", player_data.data.player_guid);
 
             {
                 {
@@ -1108,10 +1234,10 @@ pub fn log_in(
                                 );
                                 if !player_context_packets.is_empty() {
                                     packets.push(player_context_packets);
-                                    debug!("Sent player context establishment packets for GUID {}", complete_data.player.guid);
+                                    debug!(" Sent player context establishment packets for GUID {}", complete_data.player.guid);
                                 }
 
-                                debug!("STARTING Active Profile ID establishment for login");
+                                debug!(" STARTING Active Profile ID establishment for login");
                                 let active_profile_packet = crate::game_server::packets::active_profile::ActiveProfileHandler::establish_active_profile_id(
                                     complete_data.player.guid,
                                     &client_cas_session_id,
@@ -1123,24 +1249,23 @@ pub fn log_in(
 
                                 if !active_profile_buffer.is_empty() {
                                     packets.push(active_profile_buffer.clone());
-                                    debug!("ACTIVE PROFILE PACKET SENT:");
+                                    debug!(" ACTIVE PROFILE PACKET SENT:");
                                     debug!("   - Profile ID: {}", crate::game_server::packets::active_profile::ActiveProfileHandler::get_profile_id_from_guid(complete_data.player.guid));
                                     debug!("   - Player GUID: {}", complete_data.player.guid);
-                                    debug!("   - Session ID: {}", client_cas_session_id);
                                     debug!("   - Buffer size: {} bytes (before: {}, after: {})", buffer_size_after - buffer_size_before, buffer_size_before, buffer_size_after);
                                     debug!("   - Total packets queued: {}", packets.len());
                                 } else {
-                                    debug!("ACTIVE PROFILE PACKET FAILED: Empty buffer!");
+                                    debug!(" ACTIVE PROFILE PACKET FAILED: Empty buffer!");
                                 }
 
-                                debug!("TESTING: DataSource-only approach for GUID {}", complete_data.player.guid);
+                                debug!(" TESTING: DataSource-only approach for GUID {}", complete_data.player.guid);
                             },
                             None => debug!("No complete player data available for profile packets"),
                         }
                 }
             }
             } else {
-                debug!("Sent SelectedSocialProfile (OTHER), Profiles, AND PlayerInfo DataSources for GUID {}", player_data.data.player_guid);
+                debug!(" Sent SelectedSocialProfile (OTHER), Profiles, AND PlayerInfo DataSources for GUID {}", player_data.data.player_guid);
             }
 
             let minigame_score_rows = if let Some(player_repos) = game_server.player_repositories() {
@@ -1153,7 +1278,7 @@ pub fn log_in(
                         ) {
                             Ok(rows) => {
                                 debug!(
-                                    "[MINIGAME-SCORE] Loaded {} past stage scores for player_guid={} (sender={}) from DB",
+                                    "[MINIGAME-SCORE]  Loaded {} past stage scores for player_guid={} (sender={}) from DB",
                                     rows.len(),
                                     crate::game_server::handlers::unique_guid::player_guid(sender),
                                     sender
@@ -1162,7 +1287,7 @@ pub fn log_in(
                             }
                             Err(e) => {
                                 debug!(
-                                    "[MINIGAME-SCORE] Failed to load past scores for player {}: {} — starting with empty stats",
+                                    "[MINIGAME-SCORE]  Failed to load past scores for player {}: {} - starting with empty stats",
                                     sender, e
                                 );
                                 Vec::new()
@@ -1171,7 +1296,7 @@ pub fn log_in(
                     }
                     Err(e) => {
                         debug!(
-                            "[MINIGAME-SCORE] Failed to create tokio runtime for score load: {} — starting with empty stats",
+                            "[MINIGAME-SCORE]  Failed to create tokio runtime for score load: {} - starting with empty stats",
                             e
                         );
                         Vec::new()
@@ -1190,7 +1315,7 @@ pub fn log_in(
                     ) {
                         Ok(rows) => {
                             debug!(
-                                "[STAGE-UNLOCK] Loaded {} PlayerMinigameStages rows for player_guid={} (sender={})",
+                                "[STAGE-UNLOCK]  Loaded {} PlayerMinigameStages rows for player_guid={} (sender={})",
                                 rows.len(),
                                 crate::game_server::handlers::unique_guid::player_guid(sender),
                                 sender
@@ -1199,7 +1324,7 @@ pub fn log_in(
                         }
                         Err(e) => {
                             debug!(
-                                "[STAGE-UNLOCK] Failed to load stage rows for player {}: {} — every stage gated by cascade",
+                                "[STAGE-UNLOCK]  Failed to load stage rows for player {}: {} - every stage gated by cascade",
                                 sender, e
                             );
                             Vec::new()
@@ -1207,7 +1332,7 @@ pub fn log_in(
                     },
                     Err(e) => {
                         debug!(
-                            "[STAGE-UNLOCK] Failed to create tokio runtime for stage load: {} — cascade only",
+                            "[STAGE-UNLOCK]  Failed to create tokio runtime for stage load: {} - cascade only",
                             e
                         );
                         Vec::new()
@@ -1236,6 +1361,8 @@ pub fn log_in(
                     "{} {}",
                     player_data.data.name.first_name, player_data.data.name.last_name
                 );
+
+                let mut highscore_packets = Vec::with_capacity(minigame_score_rows.len());
                 for row in &minigame_score_rows {
                     let packet = SocialPacketHighScoreUpdate {
                         entry: GameTopScoreEntry {
@@ -1251,7 +1378,7 @@ pub fn log_in(
                     let raw = packet.serialize_raw();
                     let wrapped = wrap_in_tunneled_client(&raw);
                     debug!(
-                        "[MINIGAME-SCORE] Sent SocialPacketHighScoreUpdate \
+                        "[MINIGAME-SCORE]  Queued SocialPacketHighScoreUpdate \
                          stage_guid={} score={} times_played={} rank={} ({} raw, {} wrapped)",
                         row.minigame_id,
                         row.high_score,
@@ -1260,22 +1387,37 @@ pub fn log_in(
                         raw.len(),
                         wrapped.len()
                     );
-                    packets.push(wrapped);
+                    highscore_packets.push(wrapped);
                 }
+
+                crate::game_server::handlers::housing::clear_pending_highscores(sender);
+                crate::game_server::handlers::housing::enqueue_highscore_packets(
+                    sender,
+                    highscore_packets,
+                );
             }
 
+            crate::card_assault::bridge::login(player_guid);
             characters_table_write_handle.insert(Character::from_player(
                 sender,
                 player_data.data.pos,
                 player_data.data.rot,
                 instance_guid,
                 Player {
+                    pending_world_reward: None,
+                    pending_tcg_redemption: None,
                     first_load: true,
                     ready: false,
                     name: player_data.data.name.clone(),
                     squad_guid: None,
                     member: player_data.data.membership_unknown1,
                     credits: player_data.data.credits,
+                    hp: Player::DEFAULT_MAX_HP,
+                    max_hp: Player::DEFAULT_MAX_HP,
+                    combat_target: None,
+                    auto_attacking: false,
+                    next_attack_ready: Instant::now(),
+                    shot_counter: 0,
                     battle_classes: player_data
                         .data
                         .battle_classes
@@ -1355,12 +1497,14 @@ pub fn log_in(
 
 pub fn log_out(sender: u32, game_server: &GameServer) -> Vec<Broadcast> {
     debug!("Logging out player {}", sender);
+    crate::card_assault::bridge::logout(player_guid(sender));
+    super::minigame::persist_player_credits(sender, game_server);
 
     let player_guid_u64 = player_guid(sender);
     if let Some((player_name, _)) =
         super::uchat_handler::ONLINE_PLAYERS.player_offline(player_guid_u64)
     {
-        info!("Removed {} from online players", player_name);
+        info!(" Removed {} from online players", player_name);
     }
 
     game_server.lock_enforcer().write_characters(
@@ -1384,7 +1528,7 @@ pub fn log_out(sender: u32, game_server: &GameServer) -> Vec<Broadcast> {
                                 broadcasts.append(&mut leave_minigame_broadcasts);
 
                                 if !save_jobs.is_empty() {
-                                    info!("[MINIGAME-SCORE] {} save jobs from logout leave path are being dropped (write-lock context); player {} was mid-SaberDuel.", save_jobs.len(), sender);
+                                    info!("[MINIGAME-SCORE]  {} save jobs from logout leave path are being dropped (write-lock context); player {} was mid-SaberDuel.", save_jobs.len(), sender);
                                 }
                             }
                             Err(err) => debug!("Unable to remove player {} from minigame as they were logging out: {}", sender, err),

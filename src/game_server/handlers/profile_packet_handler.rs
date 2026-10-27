@@ -18,7 +18,7 @@ pub fn process_profile_packet_request(
     sender: u32,
     profile_request: &ProfileRequest,
 ) -> Vec<u8> {
-    debug!("PROFILE STATE ANALYSIS:");
+    debug!(" PROFILE STATE ANALYSIS:");
     debug!("   - Sender: {}", sender);
     debug!("   - Target: {}", profile_request.target_player_guid);
     debug!("   - Sub Type: {}", profile_request.sub_type);
@@ -27,11 +27,6 @@ pub fn process_profile_packet_request(
     match server.session_validator().validate_client_session(sender) {
         Ok(validated_session) => {
             debug!("   - Session Info Found:");
-            debug!(
-                "     * CAS Session ID: {}",
-                validated_session.client_info.cas_session_id
-            );
-            debug!("     * Ticket: {}", validated_session.client_info.ticket);
             debug!(
                 "     * Player GUID: {}",
                 validated_session.session_data.player_guid
@@ -57,7 +52,7 @@ pub fn process_profile_packet_request(
 
     if !is_authenticated {
         debug!(
-            "[PACKET] Unauthenticated client {} attempted profile access",
+            "[PACKET]  Unauthenticated client {} attempted profile access",
             sender
         );
         return create_profile_error_response(profile_request.sub_type);
@@ -68,11 +63,11 @@ pub fn process_profile_packet_request(
     match profile_request.sub_type {
         5 => {
             debug!(
-                "[PACKET] Own profile request from authenticated client: {}",
+                "[PACKET]  Own profile request from authenticated client: {}",
                 is_authenticated
             );
 
-            debug!("PHASE 4: Establishing social-profile context");
+            debug!(" PHASE 4: Establishing social-profile context");
             let social_context =
                 crate::game_server::packets::social_window::SocialProfileContextPacket {
                     player_guid: sender,
@@ -83,7 +78,7 @@ pub fn process_profile_packet_request(
             let mut context_buffer = Vec::new();
             social_context.serialize(&mut context_buffer);
             packets.extend(context_buffer);
-            debug!("PHASE 4: Sent social-profile context for ownership");
+            debug!(" PHASE 4: Sent social-profile context for ownership");
 
             let profile_response = ProfileResponse {
                 sub_type: profile_request.sub_type,
@@ -92,7 +87,7 @@ pub fn process_profile_packet_request(
             };
             packets.extend(GamePacket::serialize(&profile_response));
             debug!(
-                "[PACKET] Sending ProfileResponse: sub_type={}, player_guid={}, status={}",
+                "[PACKET]  Sending ProfileResponse: sub_type={}, player_guid={}, status={}",
                 profile_response.sub_type, profile_response.player_guid, profile_response.status
             );
 
@@ -114,7 +109,7 @@ pub fn process_profile_packet_request(
                 is_editable: true,
             };
 
-            debug!("[PACKET] PHASE 1 TESTING: Multiple approaches");
+            debug!("[PACKET]  PHASE 1 TESTING: Multiple approaches");
 
             let alternative_datasources = vec![
                 "BaseClient.Profile",
@@ -125,7 +120,7 @@ pub fn process_profile_packet_request(
             ];
 
             for ds_name in &alternative_datasources {
-                debug!("Testing alternative DataSource name: {}", ds_name);
+                debug!(" Testing alternative DataSource name: {}", ds_name);
             }
 
             let test_alternative = false;
@@ -136,9 +131,9 @@ pub fn process_profile_packet_request(
                 "dev_session",
             );
             packets.extend(context_packets);
-            debug!("[PACKET] Refreshed player context during ProfileRequest");
+            debug!("[PACKET]  Refreshed player context during ProfileRequest");
 
-            debug!("RE-ESTABLISHING Active Profile ID for ProfileRequest");
+            debug!(" RE-ESTABLISHING Active Profile ID for ProfileRequest");
             let active_profile_packet = crate::game_server::packets::active_profile::ActiveProfileHandler::establish_active_profile_id(
                 player_guid as u64,
                 "dev_session",
@@ -150,7 +145,7 @@ pub fn process_profile_packet_request(
 
             if !active_profile_buffer.is_empty() {
                 packets.extend(active_profile_buffer);
-                debug!("ACTIVE PROFILE RE-ESTABLISHED:");
+                debug!(" ACTIVE PROFILE RE-ESTABLISHED:");
                 debug!("   - Profile ID: {}", crate::game_server::packets::active_profile::ActiveProfileHandler::get_profile_id_from_guid(player_guid as u64));
                 debug!("   - Player GUID: {}", player_guid);
                 debug!(
@@ -159,7 +154,7 @@ pub fn process_profile_packet_request(
                 );
                 debug!("   - Context: ProfileRequest handling");
             } else {
-                debug!("ACTIVE PROFILE RE-ESTABLISHMENT FAILED: Empty buffer!");
+                debug!(" ACTIVE PROFILE RE-ESTABLISHMENT FAILED: Empty buffer!");
             }
 
             use crate::game_server::packets::profile::{
@@ -197,11 +192,11 @@ pub fn process_profile_packet_request(
             };
             packets.extend(fresh_datasource.serialize());
             debug!(
-                "[PACKET] CRITICAL: Re-sent FRESH {} DataSource during ProfileRequest",
+                "[PACKET]  CRITICAL: Re-sent FRESH {} DataSource during ProfileRequest",
                 datasource_name
             );
 
-            debug!("APPROACH 2: Trying double-send with timing");
+            debug!(" APPROACH 2: Trying double-send with timing");
 
             let player_info_schema = PlayerInfoSchemaPacket {
                 guid: player_guid,
@@ -220,15 +215,15 @@ pub fn process_profile_packet_request(
                 data: player_info_schema,
             };
             packets.extend(player_info_datasource.serialize());
-            debug!("[PACKET] Re-sent PlayerInfo DataSource for ownership context during ProfileRequest");
+            debug!("[PACKET]  Re-sent PlayerInfo DataSource for ownership context during ProfileRequest");
 
-            debug!("APPROACH 3: Attempting UI state override");
+            debug!(" APPROACH 3: Attempting UI state override");
             let ui_override_packets = create_ui_state_override_packets(sender, player_guid);
             packets.extend(ui_override_packets);
         }
         7 => {
             debug!(
-                "[PACKET] Other player profile request for GUID: {}",
+                "[PACKET]  Other player profile request for GUID: {}",
                 profile_request.target_player_guid
             );
 
@@ -249,10 +244,10 @@ pub fn process_profile_packet_request(
             let mut ownership_buffer = Vec::new();
             ownership_packet.serialize(&mut ownership_buffer);
             packets.extend(ownership_buffer);
-            debug!("[PACKET] Sent ProfileOwnershipPacket: own_profile=false, can_edit=false, can_friend=true");
+            debug!("[PACKET]  Sent ProfileOwnershipPacket: own_profile=false, can_edit=false, can_friend=true");
         }
         8 => {
-            debug!("[PACKET] Profile update request from player {}", sender);
+            debug!("[PACKET]  Profile update request from player {}", sender);
 
             let profile_response = ProfileResponse {
                 sub_type: profile_request.sub_type,
@@ -260,11 +255,11 @@ pub fn process_profile_packet_request(
                 status: 1,
             };
             packets.extend(GamePacket::serialize(&profile_response));
-            debug!("[PACKET] Profile update response sent");
+            debug!("[PACKET]  Profile update response sent");
         }
         _ => {
             debug!(
-                "[PACKET] Unknown ProfileRequest sub_type: {}",
+                "[PACKET]  Unknown ProfileRequest sub_type: {}",
                 profile_request.sub_type
             );
             return create_profile_error_response(profile_request.sub_type);
@@ -289,7 +284,7 @@ pub fn send_initial_profile_packets(
     player_data: &crate::database::repositories::player::PlayerData,
 ) -> Vec<u8> {
     debug!(
-        "[PACKET] Sending initial profile packets for player {}",
+        "[PACKET]  Sending initial profile packets for player {}",
         player_data.guid
     );
 
@@ -305,7 +300,7 @@ pub fn send_initial_profile_packets(
     let mut packet_buffer = Vec::new();
     set_profile_packet.serialize(&mut packet_buffer);
     packets.extend(packet_buffer);
-    debug!("[PACKET] Sent initial CommandPacketSetProfile during login");
+    debug!("[PACKET]  Sent initial CommandPacketSetProfile during login");
 
     let ownership_packet = ProfileOwnershipPacket {
         viewing_player_guid: sender,
@@ -317,7 +312,7 @@ pub fn send_initial_profile_packets(
     let mut ownership_buffer = Vec::new();
     ownership_packet.serialize(&mut ownership_buffer);
     packets.extend(ownership_buffer);
-    debug!("[PACKET] Sent initial ProfileOwnershipPacket during login");
+    debug!("[PACKET]  Sent initial ProfileOwnershipPacket during login");
 
     let experience_packet = ClientUpdatePacketUpdateProfileExperience {
         player_guid: player_data.guid as u32,
@@ -327,7 +322,7 @@ pub fn send_initial_profile_packets(
     let mut experience_buffer = Vec::new();
     experience_packet.serialize(&mut experience_buffer);
     packets.extend(experience_buffer);
-    debug!("[PACKET] Sent initial ProfileExperienceUpdate during login");
+    debug!("[PACKET]  Sent initial ProfileExperienceUpdate during login");
 
     packets
 }
@@ -347,7 +342,7 @@ fn create_ui_state_override_packets(sender: u32, player_guid: u32) -> Vec<u8> {
     let mut state_buffer = Vec::new();
     ui_state.serialize(&mut state_buffer);
     packets.extend(state_buffer);
-    debug!("Sent UIProfileStatePacket to force edit mode");
+    debug!(" Sent UIProfileStatePacket to force edit mode");
 
     let profile_cmd = ProfileWindowCommandPacket {
         command_type: 0x01,
@@ -357,7 +352,7 @@ fn create_ui_state_override_packets(sender: u32, player_guid: u32) -> Vec<u8> {
     let mut cmd_buffer = Vec::new();
     profile_cmd.serialize(&mut cmd_buffer);
     packets.extend(cmd_buffer);
-    debug!("Sent ProfileWindowCommandPacket with SetEditMode");
+    debug!(" Sent ProfileWindowCommandPacket with SetEditMode");
 
     let hide_button_cmd = UIDirectCommandPacket {
         command: "ProfileWindow.mcAddFriend.visible".to_string(),
@@ -366,7 +361,7 @@ fn create_ui_state_override_packets(sender: u32, player_guid: u32) -> Vec<u8> {
     let mut hide_buffer = Vec::new();
     hide_button_cmd.serialize(&mut hide_buffer);
     packets.extend(hide_buffer);
-    debug!("Sent UIDirectCommandPacket to hide ADD FRIEND button");
+    debug!(" Sent UIDirectCommandPacket to hide ADD FRIEND button");
 
     let guid_context = crate::game_server::packets::ui_manipulation::PlayerGuidContextPacket {
         sender_id: sender,
@@ -376,7 +371,7 @@ fn create_ui_state_override_packets(sender: u32, player_guid: u32) -> Vec<u8> {
     let mut context_buffer = Vec::new();
     guid_context.serialize(&mut context_buffer);
     packets.extend(context_buffer);
-    debug!("PHASE 1.5: Sent PlayerGuidContextPacket to establish player identity");
+    debug!(" PHASE 1.5: Sent PlayerGuidContextPacket to establish player identity");
 
     let mini_data = crate::game_server::packets::ui_manipulation::MiniPlayerData {
         player_guid: player_guid as u64,
@@ -386,7 +381,7 @@ fn create_ui_state_override_packets(sender: u32, player_guid: u32) -> Vec<u8> {
     mini_data.serialize(&mut mini_buffer);
     packets.extend(mini_buffer);
     debug!(
-        "PHASE 1.5: Sent MiniPlayerData with player GUID {} like CharacterWindow uses",
+        " PHASE 1.5: Sent MiniPlayerData with player GUID {} like CharacterWindow uses",
         player_guid
     );
 
@@ -401,7 +396,7 @@ pub fn handle_social_packet(
     social_data: Vec<u8>,
 ) -> Vec<u8> {
     debug!(
-        "[PACKET] Social packet received: {:?} from {} to {}",
+        "[PACKET]  Social packet received: {:?} from {} to {}",
         packet_type, sender, target_player_guid
     );
 

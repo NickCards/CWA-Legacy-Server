@@ -19,6 +19,9 @@ pub enum MinigameOpCode {
     EndActiveMinigame = 0x13,
     LeaveActiveMinigame = 0x14,
     UpdateActiveMinigameRewards = 0x17,
+    RequestTCGChallenge = 0x27,
+    RequestTCGLaunchTicket = 0x26,
+    TradingCardStartGame = 0x29,
     ActiveMinigameEndScore = 0x30,
     RequestMinigameStageGroupInstance = 0x31,
     CreateMinigameStageGroupInstance = 0x33,
@@ -40,6 +43,27 @@ pub struct MinigameHeader {
     pub stage_guid: i32,
     pub sub_op_code: i32,
     pub stage_group_guid: i32,
+}
+
+#[derive(SerializePacket)]
+pub struct TradingCardStartGame {
+    pub header: MinigameHeader,
+    pub launch_ticket: u64,
+}
+impl GamePacket for TradingCardStartGame {
+    type Header = MinigameOpCode;
+    const HEADER: Self::Header = MinigameOpCode::TradingCardStartGame;
+}
+
+#[cfg(test)]
+mod card_assault_packet_tests {
+    use super::*;
+    #[test]
+    fn card_assault_launch_is_exactly_common_header_and_two_ticket_words() {
+        let packet=TradingCardStartGame {header:MinigameHeader {stage_guid:32103,sub_op_code:-1,stage_group_guid:0},launch_ticket:0x0807060504030201};
+        let bytes=GamePacket::serialize(&packet);
+        assert_eq!(bytes,vec![0x27,0,0x29,0x67,0x7d,0,0,255,255,255,255,0,0,0,0,1,2,3,4,5,6,7,8]);
+    }
 }
 
 #[derive(SerializePacket, DeserializePacket)]
@@ -252,7 +276,8 @@ pub struct CreateActiveMinigame {
     pub unknown15: bool,
     pub unknown16: bool,
     pub show_end_score_screen: bool,
-    pub unknown18: String,
+
+    pub preload_asset_file: String,
     pub unknown19: u32,
     pub unknown20: bool,
     pub stage_definition_guid: i32,

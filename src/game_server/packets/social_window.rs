@@ -31,7 +31,7 @@ impl SerializePacket for SocialWindowStatePacket {
         self.blocked_count.serialize(buffer);
 
         crate::debug!(
-            "Sent SocialWindowState: player={}, profile_enabled={}, can_edit={}",
+            " Sent SocialWindowState: player={}, profile_enabled={}, can_edit={}",
             self.player_guid,
             self.profile_button_enabled,
             self.can_edit_own_profile
@@ -75,7 +75,7 @@ impl SerializePacket for ProfileAccessEnablePacket {
         (self.access_mode as u8).serialize(buffer);
 
         crate::debug!(
-            "Sent ProfileAccessEnable: player={}, mode={:?}",
+            " Sent ProfileAccessEnable: player={}, mode={:?}",
             self.player_guid,
             self.access_mode
         );
@@ -106,7 +106,7 @@ impl SerializePacket for SocialProfileContextPacket {
         self.social_relationship.serialize(buffer);
 
         crate::debug!(
-            "Sent SocialProfileContext: viewer={}, own_profile={}, target={}",
+            " Sent SocialProfileContext: viewer={}, own_profile={}, target={}",
             self.player_guid,
             self.is_viewing_own_profile,
             self.target_profile_guid
@@ -118,7 +118,7 @@ pub fn handle_social_window_open(sender: u32, player_name: &str) -> Vec<Vec<u8>>
     use crate::{debug, info};
 
     debug!(
-        "SOCIAL WINDOW OPENED by player {} ({})",
+        " SOCIAL WINDOW OPENED by player {} ({})",
         sender, player_name
     );
 
@@ -166,7 +166,7 @@ pub fn handle_social_window_open(sender: u32, player_name: &str) -> Vec<Vec<u8>>
     }
 
     debug!(
-        "Created {} separate social window packets",
+        " Created {} separate social window packets",
         packets.len()
     );
 
@@ -176,14 +176,14 @@ pub fn handle_social_window_open(sender: u32, player_name: &str) -> Vec<Vec<u8>>
 pub fn handle_social_profile_button(sender: u32, target_guid: u32) -> Vec<Vec<u8>> {
     use crate::{debug, info};
 
-    debug!("PROFILE BUTTON CLICKED in social window");
+    debug!(" PROFILE BUTTON CLICKED in social window");
     debug!("   - Viewer: {}", sender);
     debug!("   - Target: {}", target_guid);
 
     let mut packets: Vec<Vec<u8>> = Vec::new();
 
     if sender == target_guid {
-        debug!("   Viewing OWN profile - enabling edit mode");
+        debug!("    Viewing OWN profile - enabling edit mode");
 
         let context = SocialProfileContextPacket {
             player_guid: sender,
@@ -203,7 +203,7 @@ pub fn handle_social_profile_button(sender: u32, target_guid: u32) -> Vec<Vec<u8
         access.serialize(&mut access_buffer);
         packets.push(access_buffer);
     } else {
-        debug!("   Viewing OTHER player's profile - view only mode");
+        debug!("    Viewing OTHER player's profile - view only mode");
 
         let context = SocialProfileContextPacket {
             player_guid: sender,

@@ -1,0 +1,11 @@
+/target/
+/.asset_cache/
+/logs/
+/config/persistence*.yaml
+/.env
+/.env.*
+*.log
+*.pdb
+*.exe
+*.dll
+*.pack

@@ -192,6 +192,16 @@ impl GamePacket for ItemUpdate {
 }
 
 #[derive(SerializePacket)]
+pub struct ItemDelete {
+    pub guid: u32,
+}
+
+impl GamePacket for ItemDelete {
+    type Header = ClientUpdateOpCode;
+    const HEADER: Self::Header = ClientUpdateOpCode::ItemDelete;
+}
+
+#[derive(SerializePacket)]
 pub struct EquipItem {
     pub item_guid: u32,
     pub attachment: Attachment,
